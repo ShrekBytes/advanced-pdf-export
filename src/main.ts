@@ -8,7 +8,7 @@
 
 import { Menu, Notice, Plugin, TFile, TFolder } from "obsidian";
 import {
-  DocStyle, PDFExportSettings, PRESETS, DEFAULT_SETTINGS, extractDocStyle, PRESET_COLOR_KEYS,
+  DocStyle, PDFExportSettings, PRESETS, DEFAULT_SETTINGS, extractDocStyle, PRESET_COLOR_KEYS, CALLOUT_COLOR_KEYS,
 } from "./settings";
 import { PDFExportModal } from "./export-modal";
 import { PDFExportSettingTab } from "./settings-tab";
@@ -231,6 +231,7 @@ export default class MarkdownPDFPlugin extends Plugin {
     }
   }
 
+<<<<<<< HEAD
   /** Opens the Custom CSS editor view. */
 
   async restoreDefaultCss(): Promise<void> {
@@ -295,5 +296,12 @@ export default class MarkdownPDFPlugin extends Plugin {
     const css = await this.getCustomCssContent();
     this.settings.currentCss = css;
     await this.saveSettings();
+=======
+  /** Restores all per-type callout color pickers to their DEFAULT_SETTINGS values. */
+  resetCalloutColors(): void {
+    for (const k of CALLOUT_COLOR_KEYS) {
+      this.settings[k] = DEFAULT_SETTINGS[k];
+    }
+>>>>>>> ce33a040255fe6fbd9152a9a4ef8a20a99404057
   }
 }

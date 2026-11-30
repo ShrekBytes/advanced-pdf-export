@@ -9,7 +9,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { App, TFile, requestUrl } from "obsidian";
-import { PAGE_SIZES, PDFExportSettings } from "./settings";
+import { PAGE_SIZES, PDFExportSettings, CALLOUT_COLOR_KEYS, DEFAULT_SETTINGS } from "./settings";
 
 // ─── Small utilities ──────────────────────────────────────────────────────────
 
@@ -51,6 +51,16 @@ export function escapeCSSForStyle(css: string): string {
 export function clampImageRadius(v: unknown): number {
   const n = typeof v === "number" && Number.isFinite(v) ? v : 0;
   return Math.min(100, Math.max(0, n));
+}
+
+/** Adds an alpha channel to a hex color, expanding shorthand #RGB first. */
+export function withAlpha(color: string, alpha: string): string {
+  const match = /^#([\da-f]{3}|[\da-f]{6})$/i.exec(color);
+  if (!match || !/^[\da-f]{2}$/i.test(alpha)) return color;
+  const rgb = match[1].length === 3
+    ? match[1].split("").map((c) => c + c).join("")
+    : match[1];
+  return `#${rgb}${alpha}`;
 }
 
 /** Converts a vault-relative path or bare filename to an app:// resource URL,
@@ -272,6 +282,56 @@ export function resolveCodeFont(s: PDFExportSettings): string {
     : s.codeFontFamily;
 }
 
+/** Canonical callout color keys mapped to their official Obsidian data-callout type names and aliases. */
+const CALLOUT_TYPE_ALIASES: Record<(typeof CALLOUT_COLOR_KEYS)[number], readonly string[]> = {
+  calloutNoteColor:     ["note"],
+  calloutInfoColor:     ["info", "todo"],
+  calloutTipColor:      ["tip", "hint", "important"],
+  calloutAbstractColor: ["abstract", "summary", "tldr"],
+  calloutSuccessColor:  ["success", "check", "done"],
+  calloutQuestionColor: ["question", "help", "faq"],
+  calloutWarningColor:  ["warning", "caution", "attention"],
+  calloutDangerColor:   ["danger", "error", "failure", "fail", "missing"],
+  calloutBugColor:      ["bug"],
+  calloutExampleColor:  ["example"],
+  calloutQuoteColor:    ["quote", "cite"],
+};
+
+/** Normalises a 3- or 6-digit hex color to #rrggbb so 2-digit alpha suffixes can be appended safely. */
+function normalizeHex6(hex: string, fallback: string): string {
+  const trimmed = (hex ?? "").trim();
+  const expanded = trimmed.replace(/^#([\da-f])([\da-f])([\da-f])$/i, (_, r, g, b) => `#${r}${r}${g}${g}${b}${b}`);
+  return /^#[\da-f]{6}$/i.test(expanded) ? expanded : fallback;
+}
+
+/** Builds per-type callout CSS rules when `s.useCalloutColors` is enabled. */
+function buildCalloutTypeCSS(s: PDFExportSettings): string {
+  if (!s.useCalloutColors) return "";
+  return CALLOUT_COLOR_KEYS.map((key) => {
+    const c = normalizeHex6(s[key], DEFAULT_SETTINGS[key]);
+    const types = CALLOUT_TYPE_ALIASES[key];
+    const baseSel = types.map((t) => `.mpdf-doc .callout[data-callout="${t}" i]`).join(", ");
+    const titleSel = types.map((t) => `.mpdf-doc .callout[data-callout="${t}" i] .callout-title`).join(", ");
+    const iconSel = types.map((t) => `.mpdf-doc .callout[data-callout="${t}" i] .callout-icon`).join(", ");
+    const svgSel = types.map((t) => `.mpdf-doc .callout[data-callout="${t}" i] .callout-icon svg`).join(", ");
+    const bqSel = types.map((t) => `.mpdf-doc .callout[data-callout="${t}" i] .callout-content blockquote`).join(", ");
+    return `
+  ${baseSel} {
+    border-inline-start-color: ${c} !important;
+    background: ${c}12 !important;
+    box-shadow: inset 0 0 0 1px ${c}22 !important;
+  }
+  ${titleSel} {
+    background: ${c}28 !important;
+    border-bottom-color: ${c}33 !important;
+    color: ${c} !important;
+  }
+  ${iconSel} { color: ${c} !important; }
+  ${svgSel} { stroke: ${c} !important; }
+  ${bqSel} { border-inline-start-color: ${c}66 !important; }`;
+  }).join("\n");
+}
+
 /** Builds the full `.mpdf-doc` stylesheet (typography, tables, callouts,
  *  mermaid, code blocks) shared verbatim by the preview shadow DOM and the
  *  export print HTML. */
@@ -288,6 +348,7 @@ export function buildDocCSS(s: PDFExportSettings, isRTL = false): string {
   const tableHeaderTextColor =
     hexLuminance(s.tableHeaderBg) < 0.35 ? "#fff" : s.headingColor;
   const codeCss = buildCodeBlockCSS(s);
+  const calloutCss = buildCalloutTypeCSS(s);
   let userCss = "";
   if ( s.customCssEnabled ) {
     userCss = formatFencedCss(s.currentCss);
@@ -330,7 +391,20 @@ export function buildDocCSS(s: PDFExportSettings, isRTL = false): string {
     --codeFontLigatures: ${s.codeFontLigatures ? "normal" : "none"};
     --imageRadius: ${clampImageRadius(s.imageRadius)}px;
     --linkUnderline: ${s.linkUnderline ? "underline" : "none"};
-  }` + codeCss + userCss).trim();
+
+    --calloutNoteColor: ${s.calloutNoteColor};
+    --calloutInfoColor: ${s.calloutInfoColor};
+    --calloutTipColor: ${s.calloutTipColor};
+    --calloutAbstractColor: ${s.calloutAbstractColor};
+    --calloutSuccessColor: ${s.calloutSuccessColor};
+    --calloutQuestionColor: ${s.calloutQuestionColor};
+    --calloutWarningColor: ${s.calloutWarningColor};
+    --calloutDangerColor: ${s.calloutDangerColor};
+    --calloutBugColor: ${s.calloutBugColor};
+    --calloutExampleColor: ${s.calloutExampleColor};
+    --calloutQuoteColor: ${s.calloutQuoteColor};
+
+  }` + codeCss + calloutCss + userCss).trim();
 }
 
 // ─── MathJax CSS extraction ───────────────────────────────────────────────────

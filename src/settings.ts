@@ -135,6 +135,20 @@ export interface PDFExportSettings extends DocStyle {
    customCssEnabled : boolean;
    defaultCss : string;
    currentCss : string;
+  // ── Callout colors ────────────────────────────────────────────────────────
+  /** When true, individual callout types use their dedicated color below instead of accentColor. */
+  useCalloutColors: boolean;
+  calloutNoteColor: string;
+  calloutInfoColor: string;
+  calloutTipColor: string;
+  calloutAbstractColor: string;
+  calloutSuccessColor: string;
+  calloutQuestionColor: string;
+  calloutWarningColor: string;
+  calloutDangerColor: string;
+  calloutBugColor: string;
+  calloutExampleColor: string;
+  calloutQuoteColor: string;
 }
 
 // ─── Style Presets ────────────────────────────────────────────────────────────
@@ -387,6 +401,19 @@ export const DEFAULT_SETTINGS: PDFExportSettings = {
   customCssEnabled: false,
   defaultCss : DEFAULT_CSS,
   currentCss : DEFAULT_CSS,
+  // Callout colors
+  useCalloutColors: false,
+  calloutNoteColor: "#2563eb",
+  calloutInfoColor: "#0284c7",
+  calloutTipColor: "#0d9488",
+  calloutAbstractColor: "#0891b2",
+  calloutSuccessColor: "#16a34a",
+  calloutQuestionColor: "#7c3aed",
+  calloutWarningColor: "#ea580c",
+  calloutDangerColor: "#dc2626",
+  calloutBugColor: "#e11d48",
+  calloutExampleColor: "#9333ea",
+  calloutQuoteColor: "#64748b",
 };
 
 /** Color pickers in the Colors settings group. Used to reset only those
@@ -395,6 +422,14 @@ export const PRESET_COLOR_KEYS = [
   "accentColor", "bodyColor", "boldColor", "headingColor",
   "blockquoteBg", "blockquoteBorderColor", "tableHeaderBg", "tableBorderColor", "codeBackground",
 ] as const satisfies readonly (keyof DocStyle)[];
+
+/** Color pickers in the Callouts settings group. Used to reset only those
+ *  fields back to DEFAULT_SETTINGS without touching other settings. */
+export const CALLOUT_COLOR_KEYS = [
+  "calloutNoteColor", "calloutInfoColor", "calloutTipColor", "calloutAbstractColor",
+  "calloutSuccessColor", "calloutQuestionColor", "calloutWarningColor",
+  "calloutDangerColor", "calloutBugColor", "calloutExampleColor", "calloutQuoteColor",
+] as const satisfies readonly (keyof PDFExportSettings)[];
 
 /** Extracts only the DocStyle fields from the broader settings object.
  *  Used to snapshot the current look before switching presets, so each

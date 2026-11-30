@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildDocCSS, clampImageRadius } from "./css-builder";
+import { buildDocCSS, clampImageRadius, withAlpha } from "./css-builder";
 import { DEFAULT_SETTINGS } from "./settings";
 
 /** The `text-align` declared by the rule whose selector list contains `selector`,
@@ -67,5 +67,110 @@ describe("buildDocCSS image radius", () => {
     expect(clampImageRadius(-5)).toBe(0);
     expect(clampImageRadius(undefined)).toBe(0);
     expect(clampImageRadius(NaN)).toBe(0);
+  });
+});
+
+describe("buildDocCSS task checkboxes", () => {
+  const settings = {
+    ...DEFAULT_SETTINGS,
+    accentColor: "#123456",
+    bodyColor: "#654321",
+    pageBackground: "#abcdef",
+  };
+
+  it("styles unchecked boxes and keeps task-list indentation", () => {
+    const css = buildDocCSS(settings);
+    expect(css).toContain('.mpdf-doc li:has(input[type="checkbox"]) { list-style: none; }');
+    expect(css).toContain("border: 1.5px solid #654321b3");
+    expect(css).toContain("border-radius: 3px");
+    expect(css).toContain("background: transparent");
+  });
+
+  it("uses the page background for the checkmark and accent for checked boxes", () => {
+    const css = buildDocCSS(settings);
+    expect(css).toContain("background: #abcdef");
+    expect(css).toContain("data:image/svg+xml");
+    expect(css).toContain("background: #123456");
+    expect(css).toContain("border: 1.5px solid #123456b3");
+  });
+
+  it("mutes and strikes only the task whose direct checkbox is checked", () => {
+    const css = buildDocCSS(settings);
+    expect(css).toContain(
+      '.mpdf-doc li:has(> input[type="checkbox"]:checked) {',
+    );
+    expect(css).not.toContain(
+      '.mpdf-doc li:has(input[type="checkbox"]:checked) {',
+    );
+    expect(css).toContain("color: #6543218c");
+    expect(css).toContain("text-decoration: line-through");
+  });
+});
+
+describe("withAlpha", () => {
+  it("expands shorthand hex before adding alpha", () => {
+    expect(withAlpha("#111", "b3")).toBe("#111111b3");
+  });
+});
+
+describe("buildDocCSS callout colors", () => {
+  function ruleBodyFor(css: string, selector: string): string | undefined {
+    for (const [, selectors, body] of css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      if (!selectors.split(",").some((s) => s.trim() === selector)) continue;
+      return body.trim();
+    }
+    return undefined;
+  }
+
+  it("omits per-type callout rules by default", () => {
+    const css = buildDocCSS({ ...DEFAULT_SETTINGS });
+    expect(css).not.toContain("[data-callout=");
+  });
+
+  it("emits rules for all canonical callout types and their Obsidian aliases when enabled", () => {
+    const css = buildDocCSS({ ...DEFAULT_SETTINGS, useCalloutColors: true });
+    const canonicalTypes = ["tip", "warning", "success", "question", "info", "note", "abstract", "danger", "bug", "example", "quote"];
+    const aliases = [
+      "todo", "hint", "important", "summary", "tldr", "check", "done",
+      "help", "faq", "caution", "attention", "error", "failure", "fail", "missing", "cite",
+    ];
+    for (const type of [...canonicalTypes, ...aliases]) {
+      expect(ruleBodyFor(css, `.mpdf-doc .callout[data-callout="${type}" i]`)).toBeDefined();
+    }
+  });
+
+  it("applies custom callout colors with alpha suffixes to border, title, icon, and backgrounds", () => {
+    const css = buildDocCSS({
+      ...DEFAULT_SETTINGS,
+      useCalloutColors: true,
+      calloutTipColor: "#123456",
+    });
+    const baseBody = ruleBodyFor(css, '.mpdf-doc .callout[data-callout="tip" i]') ?? "";
+    const titleBody = ruleBodyFor(css, '.mpdf-doc .callout[data-callout="tip" i] .callout-title') ?? "";
+    const iconBody = ruleBodyFor(css, '.mpdf-doc .callout[data-callout="tip" i] .callout-icon') ?? "";
+    const svgBody = ruleBodyFor(css, '.mpdf-doc .callout[data-callout="tip" i] .callout-icon svg') ?? "";
+
+    expect(baseBody).toContain("border-inline-start-color: #123456 !important");
+    expect(baseBody).toContain("background: #12345612 !important");
+    expect(titleBody).toContain("background: #12345628 !important");
+    expect(titleBody).toContain("color: #123456 !important");
+    expect(iconBody).toContain("color: #123456 !important");
+    expect(svgBody).toContain("stroke: #123456 !important");
+  });
+
+  it("expands 3-digit hex colors to 6 digits and falls back to DEFAULT_SETTINGS when invalid", () => {
+    const css = buildDocCSS({
+      ...DEFAULT_SETTINGS,
+      useCalloutColors: true,
+      calloutWarningColor: "#f0a",
+      calloutDangerColor: "not-a-hex",
+    });
+    const warningBody = ruleBodyFor(css, '.mpdf-doc .callout[data-callout="warning" i]') ?? "";
+    const dangerBody = ruleBodyFor(css, '.mpdf-doc .callout[data-callout="danger" i]') ?? "";
+
+    expect(warningBody).toContain("border-inline-start-color: #ff00aa !important");
+    expect(warningBody).toContain("background: #ff00aa12 !important");
+    expect(dangerBody).toContain(`border-inline-start-color: ${DEFAULT_SETTINGS.calloutDangerColor} !important`);
+    expect(dangerBody).toContain(`background: ${DEFAULT_SETTINGS.calloutDangerColor}12 !important`);
   });
 });
