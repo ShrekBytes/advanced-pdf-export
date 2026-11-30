@@ -1,3 +1,54 @@
+// .mpdf-doc {
+//     --pageSize: ${s.pageSize};
+//     --orientation: ${s.orientation};
+//     --preset: ${s.preset};
+//     --name: ${s.name};
+//     --fontFamily: ${fontFamily};
+//     --fontSize: ${s.fontSize}px;
+//     --lineHeight: ${s.lineHeight};
+//     --paragraphSpacing: ${s.paragraphSpacing}em;
+//     --headingScale: ${s.headingScale};
+//     --accentColor: ${s.accentColor};
+//     --bodyColor: ${s.bodyColor};
+//     --boldColor : ${s.boldColor};
+//     --headingScale: ${hs};
+//     --headingColor: ${s.headingColor};
+//     --h1BorderBottom: ${s.h1BorderBottom ? `2px solid ${s.accentColor}`: "none"};
+//     --h1PaddingBottom: ${s.h1BorderBottom ? "6px" : "auto"};
+//     --h2BorderBottom: ${s.h2BorderBottom ? `0.5px solid ${s.accentColor}55`: "none"};
+//     --h2PaddingBottom: ${s.h2BorderBottom ? "5px" : "auto"};
+//     --h1Align: ${s.centerH1 ? "center" : "left"};
+//     --textDirection: ${isRTL ? "rtl" : "ltr"};
+    
+//     --blockQuoteBorderColor: ${s.blockquoteBorderColor};
+//     --blockQuoteBg: ${s.blockquoteBg};
+//     --codeFontFamily: ${codeFontFamily};
+//     --codeBackground: ${s.codeBackground};
+//     --codeFontSize: ${s.codeFontSize}em;
+//     --tableHeaderBg: ${s.tableHeaderBg};
+//     --tableHeaderTextColor: ${tableHeaderTextColor};
+//     --tableBorderColor: ${s.tableBorderColor};
+//     --tableStriping: ${s.tableStriped ? `${s.tableHeaderBg}55` : "auto"};
+//     --pageBackground: ${s.pageBackground};
+//     --codeFontLigatures: ${s.codeFontLigatures ? "normal" : "none"};
+//     --imageRadius: ${clampImageRadius(s.imageRadius)}px;
+//     --linkUnderline: ${s.linkUnderline ? "underline" : "none"};
+
+//     --calloutNoteColor: ${s.calloutNoteColor};
+//     --calloutInfoColor: ${s.calloutInfoColor};
+//     --calloutTipColor: ${s.calloutTipColor};
+//     --calloutAbstractColor: ${s.calloutAbstractColor};
+//     --calloutSuccessColor: ${s.calloutSuccessColor};
+//     --calloutQuestionColor: ${s.calloutQuestionColor};
+//     --calloutWarningColor: ${s.calloutWarningColor};
+//     --calloutDangerColor: ${s.calloutDangerColor};
+//     --calloutBugColor: ${s.calloutBugColor};
+//     --calloutExampleColor: ${s.calloutExampleColor};
+//     --calloutQuoteColor: ${s.calloutQuoteColor};
+
+//   }
+
+
 export const DEFAULT_CSS = `\
 # Default Stylings
 \`\`\`css
@@ -94,6 +145,42 @@ export const DEFAULT_CSS = `\
 .mpdf-doc li {
   margin-bottom: 0.2em;
   line-height: var(--lineHeight); 
+}
+
+.mpdf-doc li:has(input[type="checkbox"]) { list-style: none; }
+.mpdf-doc input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 0.9em;
+  height: 0.9em;
+  margin: 0;
+  margin-inline-end: 0.45em;
+  vertical-align: -0.1em;
+  border: 1.5px solid rgb(from var(--bodyColor) r g b / .7);
+  border-radius: 3px;
+  background: transparent;
+  display: inline-grid;
+  place-content: center;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.mpdf-doc input[type="checkbox"]::after {
+  content: "";
+  width: 0.72em;
+  height: 0.72em;
+  background: var(--pageBackground);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m4 12 5 5L20 6' fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round' stroke-width='3'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m4 12 5 5L20 6' fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round' stroke-width='3'/%3E%3C/svg%3E") center / contain no-repeat;
+  transform: scale(0);
+}
+.mpdf-doc input[type="checkbox"]:checked {
+  background: var(--accentColor);
+  border: 1.5px solid rgb(from var(--accentColor) r g b / 0.7);
+}
+.mpdf-doc input[type="checkbox"]:checked::after { transform: scale(1); }
+.mpdf-doc li:has(> input[type="checkbox"]:checked) {
+  color: rgb(from var(--bodyColor) r g b / .55);
+  text-decoration: line-through;
 }
 
 .mpdf-doc blockquote {
