@@ -25,7 +25,7 @@ export default class MarkdownPDFPlugin extends Plugin {
   /** The last version whose release notes were shown. Persisted beside the
    *  settings; undefined until the plugin has shown notes for some version. */
   lastSeenVersion: string | undefined;
-  
+
   async onload() {
     await this.loadSettings();
     // Deferred past startup: opening a window from onload races Obsidian's own
@@ -45,7 +45,7 @@ export default class MarkdownPDFPlugin extends Plugin {
         if (!(file instanceof TFile) || file.extension !== "md") return;
         menu.addItem((item) =>
           item.setTitle("Advanced PDF Export: Open Panel").setIcon("file-output")
-              .onClick(() => this.openModal(file)),
+            .onClick(() => this.openModal(file)),
         );
       }),
     );
@@ -148,25 +148,25 @@ export default class MarkdownPDFPlugin extends Plugin {
     }
 
     // Font sizes must be positive to produce visible text.
-    s.fontSize         = Math.max(1,  s.fontSize);
-    s.headerFontSize   = Math.max(1,  s.headerFontSize);
-    s.footerFontSize   = Math.max(1,  s.footerFontSize);
+    s.fontSize = Math.max(1, s.fontSize);
+    s.headerFontSize = Math.max(1, s.headerFontSize);
+    s.footerFontSize = Math.max(1, s.footerFontSize);
 
     // Margins must be non-negative; zero is allowed (full-bleed layouts).
-    s.marginTop        = Math.max(0,  s.marginTop);
-    s.marginBottom     = Math.max(0,  s.marginBottom);
-    s.marginLeft       = Math.max(0,  s.marginLeft);
-    s.marginRight      = Math.max(0,  s.marginRight);
+    s.marginTop = Math.max(0, s.marginTop);
+    s.marginBottom = Math.max(0, s.marginBottom);
+    s.marginLeft = Math.max(0, s.marginLeft);
+    s.marginRight = Math.max(0, s.marginRight);
 
     // Custom page dimensions need a printable minimum.
-    s.customPageWidth  = Math.max(10, s.customPageWidth);
+    s.customPageWidth = Math.max(10, s.customPageWidth);
     s.customPageHeight = Math.max(10, s.customPageHeight);
 
     // Preview scale must be a usable positive fraction.
-    s.previewScale     = Math.max(0.1, Math.min(3, s.previewScale));
+    s.previewScale = Math.max(0.1, Math.min(3, s.previewScale));
 
     // Page-number start must be at least 1.
-    s.pageNumberStart  = Math.max(1,  s.pageNumberStart);
+    s.pageNumberStart = Math.max(1, s.pageNumberStart);
 
     // Page-number format: fall back to default when cleared.
     if (!s.pageNumberFormat || !s.pageNumberFormat.trim()) {
@@ -177,7 +177,7 @@ export default class MarkdownPDFPlugin extends Plugin {
   async saveSettings() {
     if (!this.settings.customCssEnabled) {
       // If the user disables custom CSS, delete the file if it exists and delete the folder if it is now empty.
-      
+
       const file = this.app.vault.getAbstractFileByPath(this.settings.cssDocument);
       if (file instanceof TFile) {
         await this.app.vault.delete(file);
@@ -231,12 +231,11 @@ export default class MarkdownPDFPlugin extends Plugin {
     }
   }
 
-<<<<<<< HEAD
   /** Opens the Custom CSS editor view. */
 
   async restoreDefaultCss(): Promise<void> {
     const css = this.settings.defaultCss;
-    if ( this.settings.customCssEnabled ) {
+    if (this.settings.customCssEnabled) {
       const file = await this.getOrCreateCssFile();
       await this.app.vault.modify(file, css);
     }
@@ -244,25 +243,25 @@ export default class MarkdownPDFPlugin extends Plugin {
   }
 
   async getOrCreateCssFile(): Promise<TFile> {
-    if ( !this.settings.customCssEnabled ) {
+    if (!this.settings.customCssEnabled) {
       new Notice("Custom CSS is disabled. Enable it in the plugin settings to edit the CSS.");
       throw new Error("Custom CSS is disabled");
     }
     const path = this.settings.cssDocument;
     let file = this.app.vault.getAbstractFileByPath(path);
 
-    if ( file instanceof TFile ) {
+    if (file instanceof TFile) {
       return file;
     }
     const parts = path.split("/");
     parts.pop();
     const folderPath = parts.join("/");
-    if ( folderPath && !this.app.vault.getAbstractFileByPath(folderPath) ) {
+    if (folderPath && !this.app.vault.getAbstractFileByPath(folderPath)) {
       await this.app.vault.createFolder(folderPath);
     }
     let css = this.settings.defaultCss;
-    if ( this.settings.customCssEnabled ) {
-      if ( this.settings.currentCss.length > 0 ) {
+    if (this.settings.customCssEnabled) {
+      if (this.settings.currentCss.length > 0) {
         css = this.settings.currentCss;
       }
     }
@@ -271,7 +270,7 @@ export default class MarkdownPDFPlugin extends Plugin {
   }
 
   async openCustomCssEditor(): Promise<void> {
-    if ( !this.settings.customCssEnabled ) {
+    if (!this.settings.customCssEnabled) {
       new Notice("Custom CSS is disabled. Enable it in the plugin settings to edit the CSS.");
       return;
     }
@@ -282,8 +281,8 @@ export default class MarkdownPDFPlugin extends Plugin {
 
   async getCustomCssContent(): Promise<string> {
     let content = "";
-    if ( !this.settings.customCssEnabled ) {
-      content =  this.settings.defaultCss ?? "";
+    if (!this.settings.customCssEnabled) {
+      content = this.settings.defaultCss ?? "";
     } else {
       const file = await this.getOrCreateCssFile();
       content = await this.app.vault.read(file);
@@ -292,16 +291,15 @@ export default class MarkdownPDFPlugin extends Plugin {
   }
 
   async applyCustomCssContent(): Promise<void> {
-    if ( !this.settings.customCssEnabled ) return;
+    if (!this.settings.customCssEnabled) return;
     const css = await this.getCustomCssContent();
     this.settings.currentCss = css;
     await this.saveSettings();
-=======
-  /** Restores all per-type callout color pickers to their DEFAULT_SETTINGS values. */
+    /** Restores all per-type callout color pickers to their DEFAULT_SETTINGS values. */
+  }
   resetCalloutColors(): void {
     for (const k of CALLOUT_COLOR_KEYS) {
       this.settings[k] = DEFAULT_SETTINGS[k];
     }
->>>>>>> ce33a040255fe6fbd9152a9a4ef8a20a99404057
   }
 }
