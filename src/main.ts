@@ -15,6 +15,7 @@ import { PDFExportSettingTab } from "./settings-tab";
 import { warmUpMathJax } from "./markdown";
 import { pendingRelease, releaseHistory } from "./changelog";
 import { ReleaseNotesModal } from "./changelog-modal";
+import { DEFAULT_CSS } from "./default-css";
 
 
 export default class MarkdownPDFPlugin extends Plugin {
@@ -64,7 +65,7 @@ export default class MarkdownPDFPlugin extends Plugin {
     });
     this.addCommand({
       id: "restore-css-defaults",
-      name: "Restore CSS Defaults",
+      name: "Restore Custom CSS to Default",
       callback: () => this.restoreDefaultCss(),
     });
 
@@ -234,7 +235,7 @@ export default class MarkdownPDFPlugin extends Plugin {
   /** Opens the Custom CSS editor view. */
 
   async restoreDefaultCss(): Promise<void> {
-    const css = this.settings.defaultCss;
+    const css = DEFAULT_CSS;
     if (this.settings.customCssEnabled) {
       const file = await this.getOrCreateCssFile();
       await this.app.vault.modify(file, css);
@@ -259,7 +260,7 @@ export default class MarkdownPDFPlugin extends Plugin {
     if (folderPath && !this.app.vault.getAbstractFileByPath(folderPath)) {
       await this.app.vault.createFolder(folderPath);
     }
-    let css = this.settings.defaultCss;
+    let css = DEFAULT_CSS;
     if (this.settings.customCssEnabled) {
       if (this.settings.currentCss.length > 0) {
         css = this.settings.currentCss;
@@ -282,7 +283,7 @@ export default class MarkdownPDFPlugin extends Plugin {
   async getCustomCssContent(): Promise<string> {
     let content = "";
     if (!this.settings.customCssEnabled) {
-      content = this.settings.defaultCss ?? "";
+      content = DEFAULT_CSS;
     } else {
       const file = await this.getOrCreateCssFile();
       content = await this.app.vault.read(file);

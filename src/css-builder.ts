@@ -10,6 +10,7 @@
 
 import { App, TFile, requestUrl } from "obsidian";
 import { PAGE_SIZES, PDFExportSettings, CALLOUT_COLOR_KEYS, DEFAULT_SETTINGS } from "./settings";
+import {DEFAULT_CSS} from "./default-css";
 
 // ─── Small utilities ──────────────────────────────────────────────────────────
 
@@ -311,10 +312,10 @@ function buildCalloutTypeCSS(s: PDFExportSettings): string {
     const c = normalizeHex6(s[key], DEFAULT_SETTINGS[key]);
     const types = CALLOUT_TYPE_ALIASES[key];
     const baseSel = types.map((t) => `.mpdf-doc .callout[data-callout="${t}" i]`).join(", ");
-    const titleSel = types.map((t) => `.mpdf-doc .callout[data-callout="${t}" i] .callout-title`).join(", ");
-    const iconSel = types.map((t) => `.mpdf-doc .callout[data-callout="${t}" i] .callout-icon`).join(", ");
-    const svgSel = types.map((t) => `.mpdf-doc .callout[data-callout="${t}" i] .callout-icon svg`).join(", ");
-    const bqSel = types.map((t) => `.mpdf-doc .callout[data-callout="${t}" i] .callout-content blockquote`).join(", ");
+    const titleSel = types.map((t) => `.mpdf-doc .callout[data-callout="${t}" i] > .callout-title`).join(", ");
+    const iconSel = types.map((t) => `.mpdf-doc .callout[data-callout="${t}" i] > .callout-title > .callout-icon`).join(", ");
+    const svgSel = types.map((t) => `.mpdf-doc .callout[data-callout="${t}" i] > .callout-title > .callout-icon > svg`).join(", ");
+    const bqSel = types.map((t) => `.mpdf-doc .callout[data-callout="${t}" i] > .callout-content > blockquote`).join(", ");
     return `
   ${baseSel} {
     border-inline-start-color: ${c} !important;
@@ -353,7 +354,7 @@ export function buildDocCSS(s: PDFExportSettings, isRTL = false): string {
   if ( s.customCssEnabled ) {
     userCss = formatFencedCss(s.currentCss);
   } else {
-    userCss = formatFencedCss(s.defaultCss);
+    userCss = formatFencedCss(DEFAULT_CSS);
   }
   return (`
   .mpdf-doc {
@@ -404,7 +405,7 @@ export function buildDocCSS(s: PDFExportSettings, isRTL = false): string {
     --calloutExampleColor: ${s.calloutExampleColor};
     --calloutQuoteColor: ${s.calloutQuoteColor};
 
-  }` + codeCss + calloutCss + userCss).trim();
+  }` + userCss + codeCss + calloutCss).trim();
 }
 
 // ─── MathJax CSS extraction ───────────────────────────────────────────────────

@@ -100,40 +100,40 @@ export class PDFExportSettingTab extends PluginSettingTab {
     const s = this.plugin.settings;
 
     const toggle = (name: string, key: string, desc?: string, visible?: () => boolean): SettingDefinitionControl =>
-      ({ name, desc, visible, control: { type: "toggle", key } });
+    ({ name, desc, visible, control: { type: "toggle", key } });
 
     const text = (
       name: string, key: string,
       opts: { desc?: string; placeholder?: string; visible?: () => boolean } = {},
     ): SettingDefinitionControl =>
-      ({ name, desc: opts.desc, visible: opts.visible, control: { type: "text", key, placeholder: opts.placeholder } });
+    ({ name, desc: opts.desc, visible: opts.visible, control: { type: "text", key, placeholder: opts.placeholder } });
 
     const num = (
       name: string, key: string,
       opts: { min?: number; desc?: string; visible?: () => boolean } = {},
     ): SettingDefinitionControl =>
-      ({ name, desc: opts.desc, visible: opts.visible, control: { type: "number", key, min: opts.min } });
+    ({ name, desc: opts.desc, visible: opts.visible, control: { type: "number", key, min: opts.min } });
 
     const color = (name: string, key: string, visible?: () => boolean): SettingDefinitionControl =>
-      ({ name, visible, control: { type: "color", key } });
+    ({ name, visible, control: { type: "color", key } });
 
     const dropdown = (
       name: string, key: string, options: Record<string, string>,
       opts: { desc?: string; visible?: () => boolean } = {},
     ): SettingDefinitionControl =>
-      ({ name, desc: opts.desc, visible: opts.visible, control: { type: "dropdown", key, options } });
+    ({ name, desc: opts.desc, visible: opts.visible, control: { type: "dropdown", key, options } });
 
     const group = (
       heading: string | undefined, items: SettingGroupItem[], visible?: () => boolean,
     ): SettingDefinitionGroup =>
-      ({ type: "group", heading, items, visible });
+    ({ type: "group", heading, items, visible });
 
     const codeThemeOptions: Record<string, string> = {};
     for (const [key, theme] of Object.entries(CODE_THEMES)) codeThemeOptions[key] = theme.name;
 
     const fontSizeOptions: Record<string, string> = {};
     ["10", "11", "12", "13", "14", "15", "16"].forEach((v) => { fontSizeOptions[v] = v + "px"; });
-    
+
 
     return [
       // Not a setting — a way back into the release notes after the update
@@ -164,12 +164,12 @@ export class PDFExportSettingTab extends PluginSettingTab {
               )
               .addButton((b) =>
                 b.setButtonText("Reset Preset")
-                 .setTooltip("Reset current preset to its default values")
-                 .onClick(() => {
-                   this.plugin.applyPreset(s.preset, true);
-                   void this.markDirty();
-                   this.update();
-                 }),
+                  .setTooltip("Reset current preset to its default values")
+                  .onClick(() => {
+                    this.plugin.applyPreset(s.preset, true);
+                    void this.markDirty();
+                    this.update();
+                  }),
               );
           },
         },
@@ -201,14 +201,14 @@ export class PDFExportSettingTab extends PluginSettingTab {
 
       group("Typography", [
         dropdown("Font family", "fontFamily", {
-          "Georgia, serif":                          "Georgia (Serif)",
-          "'Times New Roman', Times, serif":         "Times New Roman",
-          "'Palatino Linotype', Palatino, serif":    "Palatino",
-          "Arial, sans-serif":                       "Arial",
+          "Georgia, serif": "Georgia (Serif)",
+          "'Times New Roman', Times, serif": "Times New Roman",
+          "'Palatino Linotype', Palatino, serif": "Palatino",
+          "Arial, sans-serif": "Arial",
           "'Helvetica Neue', Helvetica, sans-serif": "Helvetica",
-          "'Trebuchet MS', sans-serif":              "Trebuchet",
-          "'Courier New', monospace":                "Courier New",
-          "__custom__":                              "Custom…",
+          "'Trebuchet MS', sans-serif": "Trebuchet",
+          "'Courier New', monospace": "Courier New",
+          "__custom__": "Custom…",
         }),
         text("Custom font name", "customFontName", {
           desc: "CSS font-family value — e.g. \"Inter, sans-serif\". The font must be installed on your system.",
@@ -217,14 +217,14 @@ export class PDFExportSettingTab extends PluginSettingTab {
         }),
         dropdown("Font size (px)", "fontSize", fontSizeOptions),
         dropdown("Code font family", "codeFontFamily", {
-          "'Courier New', monospace":     "Courier New",
-          "Consolas, monospace":          "Consolas",
-          "Menlo, Consolas, monospace":   "Menlo",
-          "Monaco, monospace":            "Monaco",
-          "'Fira Code', monospace":       "Fira Code",
-          "'JetBrains Mono', monospace":  "JetBrains Mono",
-          "'Cascadia Code', monospace":   "Cascadia Code",
-          "__custom__":                   "Custom…",
+          "'Courier New', monospace": "Courier New",
+          "Consolas, monospace": "Consolas",
+          "Menlo, Consolas, monospace": "Menlo",
+          "Monaco, monospace": "Monaco",
+          "'Fira Code', monospace": "Fira Code",
+          "'JetBrains Mono', monospace": "JetBrains Mono",
+          "'Cascadia Code', monospace": "Cascadia Code",
+          "__custom__": "Custom…",
         }),
         text("Custom code font name", "customCodeFontName", {
           placeholder: "e.g. Iosevka, monospace",
@@ -406,23 +406,33 @@ export class PDFExportSettingTab extends PluginSettingTab {
           name: "Enable Custom CSS",
           desc: "Use the default Advanced PDF Export CSS when off, otherwise creates a vault file with editable CSS.",
           control: {
-            type: "toggle", 
+            type: "toggle",
             key: "customCssEnabled"
           }
         },
         {
-          name : "Edit Custom CSS",
-          desc : "Edit the Custom CSS used in the Export Modal.",
-          action : () => {
-            this.plugin.openCustomCssEditor();
-          },
-        },
-        {
-          name : "Restore Default CSS",
-          desc : "Restore the default CSS used in the Export Modal.",
-          action : () => {
-            this.plugin.restoreDefaultCss();
-          },
+          name: "Custom CSS Editor",
+          desc: "Edit the Custom CSS used in the Export Modal.",
+          visible: () => s.customCssEnabled,
+          render: (setting) => {
+            setting
+              .addButton((b) => {
+                b.setButtonText("Open Custom CSS Editor")
+                  .setTooltip("Opens the Custom CSS file in a new editor tab.")
+                  .onClick(() => {
+                    this.plugin.openCustomCssEditor();
+                  });
+              })
+              .addButton((b) => {
+                b.setButtonText("Reset Custom CSS")
+                  .setTooltip("Resets the Custom CSS file to the default CSS.")
+                  .onClick(() => {
+                    this.plugin.restoreDefaultCss();
+                    void this.markDirty();
+                    this.update();
+                  });
+              })
+          }
         }
       ]),
     ];

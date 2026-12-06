@@ -133,7 +133,6 @@ export interface PDFExportSettings extends DocStyle {
   */
    cssDocument : string;
    customCssEnabled : boolean;
-   defaultCss : string;
    currentCss : string;
   // ── Callout colors ────────────────────────────────────────────────────────
   /** When true, individual callout types use their dedicated color below instead of accentColor. */
@@ -399,7 +398,6 @@ export const DEFAULT_SETTINGS: PDFExportSettings = {
   // cssDocument
   cssDocument: "_advanced-pdf-export/export.css.md",
   customCssEnabled: false,
-  defaultCss : DEFAULT_CSS,
   currentCss : DEFAULT_CSS,
   // Callout colors
   useCalloutColors: false,
