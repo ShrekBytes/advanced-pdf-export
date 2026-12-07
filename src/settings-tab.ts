@@ -403,7 +403,7 @@ export class PDFExportSettingTab extends PluginSettingTab {
       ]),
       group("Custom CSS", [
         {
-          name: "Enable Custom CSS",
+          name: "Enable",
           desc: "Use the default Advanced PDF Export CSS when off, otherwise creates a vault file with editable CSS.",
           control: {
             type: "toggle",
@@ -411,13 +411,13 @@ export class PDFExportSettingTab extends PluginSettingTab {
           }
         },
         {
-          name: "Custom CSS Editor",
+          name: "Editor",
           desc: "Edit the Custom CSS used in the Export Modal.",
           visible: () => s.customCssEnabled,
           render: (setting) => {
             setting
               .addButton((b) => {
-                b.setButtonText("Open Custom CSS Editor")
+                b.setButtonText("Open Editor")
                   .setTooltip("Opens the Custom CSS file in a new editor tab.")
                   .onClick(() => {
                     this.plugin.openCustomCssEditor();
