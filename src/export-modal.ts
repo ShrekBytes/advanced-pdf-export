@@ -565,7 +565,6 @@ export class PDFExportModal extends Modal {
     const contentH = Math.max(1, ph - mTop - mBottom - footerH - headerH);
     const isRTL    = isRTLContent(this.editorEl.value);
     const docCSS   = buildDocCSS(s, isRTL);
-    console.log(docCSS);
     const sourcePath = this.currentFile?.path ?? "pdf-export";
 
     const sectionEls = await Promise.all(
