@@ -318,18 +318,26 @@ function buildCalloutTypeCSS(s: PDFExportSettings): string {
     const bqSel = types.map((t) => `.mpdf-doc .callout[data-callout="${t}" i] > .callout-content > blockquote`).join(", ");
     return `
   ${baseSel} {
-    border-inline-start-color: ${c} !important;
-    background: ${c}12 !important;
-    box-shadow: inset 0 0 0 1px ${c}22 !important;
+    --calloutColor: ${c}; 
+    /* Other properties are handled in CSS via var(--calloutColor) */
   }
   ${titleSel} {
-    background: ${c}28 !important;
-    border-bottom-color: ${c}33 !important;
-    color: ${c} !important;
+    --calloutColor: ${c};
+    /* Other properties are handled in CSS via var(--calloutColor) */
   }
-  ${iconSel} { color: ${c} !important; }
-  ${svgSel} { stroke: ${c} !important; }
-  ${bqSel} { border-inline-start-color: ${c}66 !important; }`;
+  ${iconSel} {
+    --calloutColor: ${c}; 
+    /* Other properties are handled in CSS via var(--calloutColor) */
+  }
+  ${svgSel} {
+    --calloutColor: ${c};
+    /* Other properties are handled in CSS via var(--calloutColor) */
+  }
+  ${bqSel} {
+    --calloutColor: ${c};
+    /* Other properties are handled in CSS via var(--calloutColor) */
+  }
+  }`; 
   }).join("\n");
 }
 
@@ -404,8 +412,8 @@ export function buildDocCSS(s: PDFExportSettings, isRTL = false): string {
     --calloutBugColor: ${s.calloutBugColor};
     --calloutExampleColor: ${s.calloutExampleColor};
     --calloutQuoteColor: ${s.calloutQuoteColor};
-
-  }` + userCss + codeCss + calloutCss).trim();
+    --calloutColor: var(--accentColor);
+  }` + codeCss + calloutCss + userCss).trim();
 }
 
 // ─── MathJax CSS extraction ───────────────────────────────────────────────────
