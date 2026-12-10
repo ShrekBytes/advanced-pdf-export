@@ -217,17 +217,18 @@ var Gd=Object.create;var li=Object.defineProperty;var Kd=Object.getOwnPropertyDe
 
 /* Callouts \u2014 override theme styles with !important so preview and export are
   * identical regardless of the active Obsidian theme. */
+/* Custom Callout logic overrides a few properties */
 .mpdf-doc .callout {
-  border-inline-start: 4px solid var(--accentColor) !important;
+  border-inline-start: 4px solid var(--calloutColor) !important;
   border-start-start-radius: 0 !important;
   border-start-end-radius: 5px !important;
   border-end-end-radius: 5px !important;
   border-end-start-radius: 0 !important;
-  background: rgb(from var(--accentColor) r g b / .07) !important;
+  background: rgb(from var(--calloutColor) r g b / .07) !important;
   margin: calc(var(--paragraphSpacing) * 1.2) 0 !important;
   padding: 0 !important;
   overflow: hidden !important;
-  box-shadow: inset 0 0 0 1px rgb(from var(--accentColor) r g b / .13) !important;
+  box-shadow: inset 0 0 0 1px rgb(from var(--calloutColor) r g b / .13) !important;
   font-style: normal !important;
 }
 .mpdf-doc .callout-title {
@@ -235,15 +236,15 @@ var Gd=Object.create;var li=Object.defineProperty;var Kd=Object.getOwnPropertyDe
   align-items: center !important;
   gap: 7px !important;
   padding: 7px 12px !important;
-  background: rgb(from var(--accentColor) r g b / .16) !important;
-  border-bottom: 1px solid rgb(from var(--accentColor) r g b / .20) !important;
+  background: rgb(from var(--calloutColor) r g b / .16) !important;
+  border-bottom: 1px solid rgb(from var(--calloutColor) r g b / .20) !important;
   font-family: var(--fontFamily) !important;
   font-size: 0.8em !important;
   font-weight: 800 !important;
   font-style: normal !important;
   letter-spacing: 0.08em !important;
   text-transform: uppercase !important;
-  color: var(--accentColor) !important;
+  color: var(--calloutColor) !important;
   line-height: 1.3 !important;
 }
 .mpdf-doc .callout-icon {
@@ -252,12 +253,12 @@ var Gd=Object.create;var li=Object.defineProperty;var Kd=Object.getOwnPropertyDe
   flex-shrink: 0 !important;
   width: 15px !important;
   height: 15px !important;
-  color: var(--accentColor) !important;
+  color: var(--calloutColor) !important;
 }
 .mpdf-doc .callout-icon svg {
   width: 15px !important;
   height: 15px !important;
-  stroke: var(--accentColor) !important;
+  stroke: var(--calloutColor) !important;
   fill: none !important;
   stroke-width: 2 !important;
 }
@@ -276,7 +277,7 @@ var Gd=Object.create;var li=Object.defineProperty;var Kd=Object.getOwnPropertyDe
 .mpdf-doc .callout-content > p:last-child  { margin-bottom: 0 !important; }
 /* Nested blockquotes inside callout content keep a subtler indent */
 .mpdf-doc .callout-content blockquote {
-  border-inline-start-color: rgb(from var(--accentColor) r g b / .40) !important;
+  border-inline-start-color: rgb(from var(--calloutColor) r g b / .40) !important;
   background: transparent !important;
 }
 
@@ -316,18 +317,26 @@ var Gd=Object.create;var li=Object.defineProperty;var Kd=Object.getOwnPropertyDe
   }
   ${a}`}function th(t){let e=t.replace(/^#([\da-f])([\da-f])([\da-f])$/i,(a,s,c,l)=>`#${s}${s}${c}${c}${l}${l}`);if(!/^#[\da-f]{6}$/i.test(e))return 1;let r=a=>a<=.04045?a/12.92:((a+.055)/1.055)**2.4,n=r(parseInt(e.slice(1,3),16)/255),o=r(parseInt(e.slice(3,5),16)/255),i=r(parseInt(e.slice(5,7),16)/255);return .2126*n+.7152*o+.0722*i}function ma(t){return t.fontFamily==="__custom__"?t.customFontName.trim()||"inherit":t.fontFamily}function _s(t){return t.codeFontFamily==="__custom__"?t.customCodeFontName.trim()||"'Courier New', monospace":t.codeFontFamily}var rh={calloutNoteColor:["note"],calloutInfoColor:["info","todo"],calloutTipColor:["tip","hint","important"],calloutAbstractColor:["abstract","summary","tldr"],calloutSuccessColor:["success","check","done"],calloutQuestionColor:["question","help","faq"],calloutWarningColor:["warning","caution","attention"],calloutDangerColor:["danger","error","failure","fail","missing"],calloutBugColor:["bug"],calloutExampleColor:["example"],calloutQuoteColor:["quote","cite"]};function nh(t,e){let n=(t??"").trim().replace(/^#([\da-f])([\da-f])([\da-f])$/i,(o,i,a,s)=>`#${i}${i}${a}${a}${s}${s}`);return/^#[\da-f]{6}$/i.test(n)?n:e}function oh(t){return t.useCalloutColors?fi.map(e=>{let r=nh(t[e],wr[e]),n=rh[e],o=n.map(l=>`.mpdf-doc .callout[data-callout="${l}" i]`).join(", "),i=n.map(l=>`.mpdf-doc .callout[data-callout="${l}" i] > .callout-title`).join(", "),a=n.map(l=>`.mpdf-doc .callout[data-callout="${l}" i] > .callout-title > .callout-icon`).join(", "),s=n.map(l=>`.mpdf-doc .callout[data-callout="${l}" i] > .callout-title > .callout-icon > svg`).join(", "),c=n.map(l=>`.mpdf-doc .callout[data-callout="${l}" i] > .callout-content > blockquote`).join(", ");return`
   ${o} {
-    border-inline-start-color: ${r} !important;
-    background: ${r}12 !important;
-    box-shadow: inset 0 0 0 1px ${r}22 !important;
+    --calloutColor: ${r}; 
+    /* Other properties are handled in CSS via var(--calloutColor) */
   }
   ${i} {
-    background: ${r}28 !important;
-    border-bottom-color: ${r}33 !important;
-    color: ${r} !important;
+    --calloutColor: ${r};
+    /* Other properties are handled in CSS via var(--calloutColor) */
   }
-  ${a} { color: ${r} !important; }
-  ${s} { stroke: ${r} !important; }
-  ${c} { border-inline-start-color: ${r}66 !important; }`}).join(`
+  ${a} {
+    --calloutColor: ${r}; 
+    /* Other properties are handled in CSS via var(--calloutColor) */
+  }
+  ${s} {
+    --calloutColor: ${r};
+    /* Other properties are handled in CSS via var(--calloutColor) */
+  }
+  ${c} {
+    --calloutColor: ${r};
+    /* Other properties are handled in CSS via var(--calloutColor) */
+  }
+  }`}).join(`
 `):""}function Js(t){return[...t.matchAll(/```css([\s\S]*?)```/g)].map(n=>n[1].trim()).join(`
 
 `).trim()}function $s(t,e=!1){let r=t.headingScale,n=ma(t),o=_s(t),i=th(t.tableHeaderBg)<.35?"#fff":t.headingColor,a=eh(t),s=oh(t),c="";return t.customCssEnabled?c=Js(t.currentCss):c=Js(Jt),(`
@@ -378,8 +387,8 @@ var Gd=Object.create;var li=Object.defineProperty;var Kd=Object.getOwnPropertyDe
     --calloutBugColor: ${t.calloutBugColor};
     --calloutExampleColor: ${t.calloutExampleColor};
     --calloutQuoteColor: ${t.calloutQuoteColor};
-
-  }`+c+a+s).trim()}function Kn(){let e=Array.from(activeDocument.head.querySelectorAll("style[id^='MJX-']")).map(n=>{try{if(n.sheet?.cssRules)return Array.from(n.sheet.cssRules).map(o=>o.cssText).join(`
+    --calloutColor: var(--accentColor);
+  }`+a+s+c).trim()}function Kn(){let e=Array.from(activeDocument.head.querySelectorAll("style[id^='MJX-']")).map(n=>{try{if(n.sheet?.cssRules)return Array.from(n.sheet.cssRules).map(o=>o.cssText).join(`
 `)}catch{}return n.textContent??""}).join(`
 `),r="";try{r=(activeDocument.adoptedStyleSheets??[]).map(o=>{try{return Array.from(o.cssRules).map(i=>i.cssText).join(`
 `)}catch{return""}}).filter(Boolean).join(`

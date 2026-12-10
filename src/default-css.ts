@@ -1,52 +1,52 @@
-// .mpdf-doc {
-//     --pageSize: ${s.pageSize};
-//     --orientation: ${s.orientation};
-//     --preset: ${s.preset};
-//     --name: ${s.name};
-//     --fontFamily: ${fontFamily};
-//     --fontSize: ${s.fontSize}px;
-//     --lineHeight: ${s.lineHeight};
-//     --paragraphSpacing: ${s.paragraphSpacing}em;
-//     --headingScale: ${s.headingScale};
-//     --accentColor: ${s.accentColor};
-//     --bodyColor: ${s.bodyColor};
-//     --boldColor : ${s.boldColor};
-//     --headingScale: ${hs};
-//     --headingColor: ${s.headingColor};
-//     --h1BorderBottom: ${s.h1BorderBottom ? `2px solid ${s.accentColor}`: "none"};
-//     --h1PaddingBottom: ${s.h1BorderBottom ? "6px" : "auto"};
-//     --h2BorderBottom: ${s.h2BorderBottom ? `0.5px solid ${s.accentColor}55`: "none"};
-//     --h2PaddingBottom: ${s.h2BorderBottom ? "5px" : "auto"};
-//     --h1Align: ${s.centerH1 ? "center" : "left"};
-//     --textDirection: ${isRTL ? "rtl" : "ltr"};
+  // .mpdf-doc {
+  //   --pageSize: ${s.pageSize};
+  //   --orientation: ${s.orientation};
+  //   --preset: ${s.preset};
+  //   --name: ${s.name};
+  //   --fontFamily: ${fontFamily};
+  //   --fontSize: ${s.fontSize}px;
+  //   --lineHeight: ${s.lineHeight};
+  //   --paragraphSpacing: ${s.paragraphSpacing}em;
+  //   --headingScale: ${s.headingScale};
+  //   --accentColor: ${s.accentColor};
+  //   --bodyColor: ${s.bodyColor};
+  //   --boldColor : ${s.boldColor};
+  //   --headingScale: ${hs};
+  //   --headingColor: ${s.headingColor};
+  //   --h1BorderBottom: ${s.h1BorderBottom ? `2px solid ${s.accentColor}`: "none"};
+  //   --h1PaddingBottom: ${s.h1BorderBottom ? "6px" : "auto"};
+  //   --h2BorderBottom: ${s.h2BorderBottom ? `0.5px solid ${s.accentColor}55`: "none"};
+  //   --h2PaddingBottom: ${s.h2BorderBottom ? "5px" : "auto"};
+  //   --h1Align: ${s.centerH1 ? "center" : "left"};
+  //   --textDirection: ${isRTL ? "rtl" : "ltr"};
     
-//     --blockQuoteBorderColor: ${s.blockquoteBorderColor};
-//     --blockQuoteBg: ${s.blockquoteBg};
-//     --codeFontFamily: ${codeFontFamily};
-//     --codeBackground: ${s.codeBackground};
-//     --codeFontSize: ${s.codeFontSize}em;
-//     --tableHeaderBg: ${s.tableHeaderBg};
-//     --tableHeaderTextColor: ${tableHeaderTextColor};
-//     --tableBorderColor: ${s.tableBorderColor};
-//     --tableStriping: ${s.tableStriped ? `${s.tableHeaderBg}55` : "auto"};
-//     --pageBackground: ${s.pageBackground};
-//     --codeFontLigatures: ${s.codeFontLigatures ? "normal" : "none"};
-//     --imageRadius: ${clampImageRadius(s.imageRadius)}px;
-//     --linkUnderline: ${s.linkUnderline ? "underline" : "none"};
+  //   --blockQuoteBorderColor: ${s.blockquoteBorderColor};
+  //   --blockQuoteBg: ${s.blockquoteBg};
+  //   --codeFontFamily: ${codeFontFamily};
+  //   --codeBackground: ${s.codeBackground};
+  //   --codeFontSize: ${s.codeFontSize}em;
+  //   --tableHeaderBg: ${s.tableHeaderBg};
+  //   --tableHeaderTextColor: ${tableHeaderTextColor};
+  //   --tableBorderColor: ${s.tableBorderColor};
+  //   --tableStriping: ${s.tableStriped ? `${s.tableHeaderBg}55` : "auto"};
+  //   --pageBackground: ${s.pageBackground};
+  //   --codeFontLigatures: ${s.codeFontLigatures ? "normal" : "none"};
+  //   --imageRadius: ${clampImageRadius(s.imageRadius)}px;
+  //   --linkUnderline: ${s.linkUnderline ? "underline" : "none"};
 
-//     --calloutNoteColor: ${s.calloutNoteColor};
-//     --calloutInfoColor: ${s.calloutInfoColor};
-//     --calloutTipColor: ${s.calloutTipColor};
-//     --calloutAbstractColor: ${s.calloutAbstractColor};
-//     --calloutSuccessColor: ${s.calloutSuccessColor};
-//     --calloutQuestionColor: ${s.calloutQuestionColor};
-//     --calloutWarningColor: ${s.calloutWarningColor};
-//     --calloutDangerColor: ${s.calloutDangerColor};
-//     --calloutBugColor: ${s.calloutBugColor};
-//     --calloutExampleColor: ${s.calloutExampleColor};
-//     --calloutQuoteColor: ${s.calloutQuoteColor};
-
-//   }
+  //   --calloutNoteColor: ${s.calloutNoteColor};
+  //   --calloutInfoColor: ${s.calloutInfoColor};
+  //   --calloutTipColor: ${s.calloutTipColor};
+  //   --calloutAbstractColor: ${s.calloutAbstractColor};
+  //   --calloutSuccessColor: ${s.calloutSuccessColor};
+  //   --calloutQuestionColor: ${s.calloutQuestionColor};
+  //   --calloutWarningColor: ${s.calloutWarningColor};
+  //   --calloutDangerColor: ${s.calloutDangerColor};
+  //   --calloutBugColor: ${s.calloutBugColor};
+  //   --calloutExampleColor: ${s.calloutExampleColor};
+  //   --calloutQuoteColor: ${s.calloutQuoteColor};
+  //   --calloutColor: var(--accentColor);
+  // }
 
 
 export const DEFAULT_CSS = `\
@@ -269,17 +269,18 @@ export const DEFAULT_CSS = `\
 
 /* Callouts — override theme styles with !important so preview and export are
   * identical regardless of the active Obsidian theme. */
+/* Custom Callout logic overrides a few properties */
 .mpdf-doc .callout {
-  border-inline-start: 4px solid var(--accentColor) !important;
+  border-inline-start: 4px solid var(--calloutColor) !important;
   border-start-start-radius: 0 !important;
   border-start-end-radius: 5px !important;
   border-end-end-radius: 5px !important;
   border-end-start-radius: 0 !important;
-  background: rgb(from var(--accentColor) r g b / .07) !important;
+  background: rgb(from var(--calloutColor) r g b / .07) !important;
   margin: calc(var(--paragraphSpacing) * 1.2) 0 !important;
   padding: 0 !important;
   overflow: hidden !important;
-  box-shadow: inset 0 0 0 1px rgb(from var(--accentColor) r g b / .13) !important;
+  box-shadow: inset 0 0 0 1px rgb(from var(--calloutColor) r g b / .13) !important;
   font-style: normal !important;
 }
 .mpdf-doc .callout-title {
@@ -287,15 +288,15 @@ export const DEFAULT_CSS = `\
   align-items: center !important;
   gap: 7px !important;
   padding: 7px 12px !important;
-  background: rgb(from var(--accentColor) r g b / .16) !important;
-  border-bottom: 1px solid rgb(from var(--accentColor) r g b / .20) !important;
+  background: rgb(from var(--calloutColor) r g b / .16) !important;
+  border-bottom: 1px solid rgb(from var(--calloutColor) r g b / .20) !important;
   font-family: var(--fontFamily) !important;
   font-size: 0.8em !important;
   font-weight: 800 !important;
   font-style: normal !important;
   letter-spacing: 0.08em !important;
   text-transform: uppercase !important;
-  color: var(--accentColor) !important;
+  color: var(--calloutColor) !important;
   line-height: 1.3 !important;
 }
 .mpdf-doc .callout-icon {
@@ -304,12 +305,12 @@ export const DEFAULT_CSS = `\
   flex-shrink: 0 !important;
   width: 15px !important;
   height: 15px !important;
-  color: var(--accentColor) !important;
+  color: var(--calloutColor) !important;
 }
 .mpdf-doc .callout-icon svg {
   width: 15px !important;
   height: 15px !important;
-  stroke: var(--accentColor) !important;
+  stroke: var(--calloutColor) !important;
   fill: none !important;
   stroke-width: 2 !important;
 }
@@ -328,7 +329,7 @@ export const DEFAULT_CSS = `\
 .mpdf-doc .callout-content > p:last-child  { margin-bottom: 0 !important; }
 /* Nested blockquotes inside callout content keep a subtler indent */
 .mpdf-doc .callout-content blockquote {
-  border-inline-start-color: rgb(from var(--accentColor) r g b / .40) !important;
+  border-inline-start-color: rgb(from var(--calloutColor) r g b / .40) !important;
   background: transparent !important;
 }
 
