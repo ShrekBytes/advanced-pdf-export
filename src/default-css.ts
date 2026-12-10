@@ -269,7 +269,8 @@ export const DEFAULT_CSS = `\
 
 /* Callouts — override theme styles with !important so preview and export are
   * identical regardless of the active Obsidian theme. */
-/* Custom Callout logic overrides a few properties */
+/* Custom Callout logic overrides color properties, so we introduce
+ * the --calloutColor variable */
 .mpdf-doc .callout {
   border-inline-start: 4px solid var(--calloutColor) !important;
   border-start-start-radius: 0 !important;
