@@ -21,7 +21,7 @@ import {
 } from "./css-builder";
 import {
   normalizeMarkdown, stripFrontmatter, frontmatterAsCodeBlock, stripCommentLines,
-  splitMarkdownSections, isRTLContent, renderMarkdownToEl,
+  splitMarkdownSections, shareFootnoteDefinitions, isRTLContent, renderMarkdownToEl,
 } from "./markdown";
 import {
   paginateEl, buildPageLayouts, extractOutlineEntries, injectPDFOutline, PageGeometry, PageLayout,
@@ -527,7 +527,9 @@ export class PDFExportModal extends Modal {
 
     md = PDFExportModal.insertAutoBreaks(md, s.autoBreakH1, s.autoBreakH2);
 
-    const sections = splitMarkdownSections(md, s.orientation);
+    // Sections render separately, so each needs its own copy of the footnote
+    // definitions it cites, wherever in the note they were written (#60).
+    const sections = shareFootnoteDefinitions(splitMarkdownSections(md, s.orientation));
     const baseDims = resolvePageDims(s);
     const portraitPw = Math.min(baseDims.w, baseDims.h);
     const portraitPh = Math.max(baseDims.w, baseDims.h);

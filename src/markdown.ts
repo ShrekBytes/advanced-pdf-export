@@ -97,6 +97,138 @@ export function splitMarkdownSections(
   return sections;
 }
 
+// `[^label]: text` — a footnote definition opener, up to three leading spaces.
+const FOOTNOTE_DEF_RE = /^ {0,3}\[\^([^\]\n]+)\]:/;
+// `[^label]` — a footnote reference anywhere in a line.
+const FOOTNOTE_REF_RE = /\[\^([^\]\n]+)\]/g;
+
+interface FootnoteScan {
+  /** Each definition's full source block and the labels it cites, keyed by
+   *  label, first one winning. */
+  definitions: Map<string, { block: string; refs: Set<string> }>;
+  /** Labels referenced anywhere in the section, definitions included. */
+  references: Set<string>;
+}
+
+/**
+ * Collects a section's footnote definitions (opener plus continuation lines)
+ * and the labels it references. Fenced code is skipped: a `[^1]` inside a
+ * code block is literal text.
+ *
+ * A definition continues over following non-blank lines (CommonMark's lazy
+ * continuation) and, after blank lines, over lines indented by four spaces or
+ * a tab. It ends at the next definition, at an unindented line after a blank,
+ * or at a fence.
+ */
+function scanFootnotes(md: string): FootnoteScan {
+  const definitions = new Map<string, { block: string; refs: Set<string> }>();
+  const references = new Set<string>();
+  let inFence = false;
+  let fenceMarker = "";
+  let current: { label: string; lines: string[]; refs: Set<string> } | null = null;
+  let pendingBlanks: string[] = [];
+
+  const closeCurrent = () => {
+    if (current && !definitions.has(current.label)) {
+      definitions.set(current.label, { block: current.lines.join("\n"), refs: current.refs });
+    }
+    current = null;
+    pendingBlanks = [];
+  };
+  const addRefs = (text: string) => {
+    for (const m of text.matchAll(FOOTNOTE_REF_RE)) {
+      references.add(m[1]);
+      current?.refs.add(m[1]);
+    }
+  };
+
+  for (const line of md.split("\n")) {
+    const fence = /^ {0,3}(`{3,}|~{3,})/.exec(line);
+    if (fence) {
+      closeCurrent();
+      if (!inFence) {
+        inFence = true;
+        fenceMarker = fence[1];
+      } else if (fence[1][0] === fenceMarker[0] && fence[1].length >= fenceMarker.length) {
+        inFence = false;
+      }
+      continue;
+    }
+    if (inFence) continue;
+
+    const def = FOOTNOTE_DEF_RE.exec(line);
+    if (def) {
+      closeCurrent();
+      current = { label: def[1], lines: [line], refs: new Set() };
+      addRefs(line.slice(def[0].length));
+      continue;
+    }
+
+    if (current) {
+      if (!line.trim()) {
+        pendingBlanks.push(line);
+        continue;
+      }
+      const indented = /^(?: {4}|\t)/.test(line);
+      if (pendingBlanks.length === 0 || indented) {
+        current.lines.push(...pendingBlanks, line);
+        pendingBlanks = [];
+        addRefs(line);
+        continue;
+      }
+      closeCurrent();
+    }
+    addRefs(line);
+  }
+  closeCurrent();
+
+  return { definitions, references };
+}
+
+/**
+ * Gives every section the footnote definitions it references but does not
+ * itself contain (#60).
+ *
+ * Sections split on `///` (and auto page breaks) are rendered one by one, so
+ * a marker in one section cannot see a definition in another: the marker is
+ * left as literal `[^1]` text and the footnote is lost. Appending a copy of
+ * the missing definitions lets each section resolve its own markers, and the
+ * footnotes then print at the end of the section that cites them — the same
+ * place they land when marker and definition already share a section.
+ *
+ * A copied definition is only ever added where its label is referenced —
+ * directly, or from inside another definition the section needs — so no
+ * section gains a footnote it does not use.
+ */
+export function shareFootnoteDefinitions(sections: MarkdownSection[]): MarkdownSection[] {
+  if (sections.length < 2) return sections;
+
+  const scans = sections.map((sec) => scanFootnotes(sec.content));
+  const allDefinitions = new Map<string, { block: string; refs: Set<string> }>();
+  for (const scan of scans) {
+    for (const [label, def] of scan.definitions) {
+      if (!allDefinitions.has(label)) allDefinitions.set(label, def);
+    }
+  }
+  if (allDefinitions.size === 0) return sections;
+
+  return sections.map((sec, i) => {
+    const { definitions, references } = scans[i];
+    const missing: string[] = [];
+    // Breadth-first over cited labels: a copied definition may cite others.
+    // Iterating a Set while adding to it visits the new entries too.
+    const wanted = new Set(references);
+    for (const label of wanted) {
+      const def = allDefinitions.get(label);
+      if (def === undefined || definitions.has(label)) continue;
+      missing.push(def.block);
+      for (const ref of def.refs) wanted.add(ref);
+    }
+    if (missing.length === 0) return sec;
+    return { ...sec, content: `${sec.content}\n\n${missing.join("\n\n")}` };
+  });
+}
+
 /**
  * Drops lines that consist of nothing but an inline `%%…%%` comment, so they
  * cost no vertical space in the PDF. Complements removeEmptyBlocks: it covers

@@ -2,7 +2,8 @@
 
 import { describe, it, expect } from "vitest";
 import {
-  frontmatterAsCodeBlock, removeEmptyBlocks, splitMarkdownSections, stripCommentLines, stripFrontmatter,
+  frontmatterAsCodeBlock, removeEmptyBlocks, shareFootnoteDefinitions, splitMarkdownSections,
+  stripCommentLines, stripFrontmatter,
 } from "./markdown";
 
 // These fixtures are hand-written from Obsidian's reported output shape, not
@@ -307,5 +308,56 @@ describe("splitMarkdownSections", () => {
     expect(splitMarkdownSections("")).toEqual([]);
     expect(splitMarkdownSections("   \n\n\t  ")).toEqual([]);
     expect(splitMarkdownSections("///\n/// landscape\n///\n   ")).toEqual([]);
+  });
+});
+
+describe("shareFootnoteDefinitions", () => {
+  const share = (md: string) => shareFootnoteDefinitions(splitMarkdownSections(md)).map((s) => s.content);
+
+  it("copies a definition into the section whose marker cites it (#60)", () => {
+    expect(share("Claim[^1].\n\n///\n\nMore.\n\n[^1]: Source.")).toEqual([
+      "Claim[^1].\n\n[^1]: Source.",
+      "More.\n\n[^1]: Source.",
+    ]);
+  });
+
+  it("works when the definition comes before the marker", () => {
+    expect(share("[^a]: Early.\n\n///\n\nLater[^a].")).toEqual([
+      "[^a]: Early.",
+      "Later[^a].\n\n[^a]: Early.",
+    ]);
+  });
+
+  it("leaves sections that already define or never cite a label alone", () => {
+    const md = "One[^1].\n\n[^1]: Here.\n\n///\n\nNo notes.";
+    expect(share(md)).toEqual(["One[^1].\n\n[^1]: Here.", "No notes."]);
+  });
+
+  it("carries continuation and indented paragraphs with the definition", () => {
+    const def = "[^n]: First line\nlazy line\n\n    Indented paragraph.";
+    expect(share(`See[^n].\n\n///\n\n${def}\n\nAfter.`)[0]).toBe(`See[^n].\n\n${def}`);
+  });
+
+  it("copies only the cited labels, in citation order", () => {
+    const md = "A[^2] B[^1].\n\n///\n\n[^1]: One.\n[^2]: Two.\n[^3]: Three.";
+    expect(share(md)[0]).toBe("A[^2] B[^1].\n\n[^2]: Two.\n\n[^1]: One.");
+  });
+
+  it("follows references made inside a copied definition", () => {
+    const md = "X[^1].\n\n///\n\n[^1]: See also[^2].\n\n///\n\n[^2]: Other.";
+    expect(share(md)[0]).toBe("X[^1].\n\n[^1]: See also[^2].\n\n[^2]: Other.");
+  });
+
+  it("ignores markers and definitions inside fenced code", () => {
+    const md = "```\nliteral [^1]\n[^2]: not a def\n```\n\n///\n\n[^1]: Real.\n\nUse[^2].";
+    expect(share(md)).toEqual([
+      "```\nliteral [^1]\n[^2]: not a def\n```",
+      "[^1]: Real.\n\nUse[^2].",
+    ]);
+  });
+
+  it("keeps each section's orientation", () => {
+    const out = shareFootnoteDefinitions(splitMarkdownSections("A[^1].\n\n/// landscape\n\n[^1]: B."));
+    expect(out.map((s) => s.orientation)).toEqual(["portrait", "landscape"]);
   });
 });
