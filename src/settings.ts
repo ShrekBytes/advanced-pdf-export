@@ -7,7 +7,7 @@
 // *turns* these settings into CSS lives in css-builder.ts; anything that
 // *edits* them lives in settings-tab.ts.
 // ─────────────────────────────────────────────────────────────────────────────
-
+import { DEFAULT_CSS } from "./default-css";
 export const PAGE_SIZES: Record<string, { w: number; h: number }> = {
   A4:     { w: 794,  h: 1123 },
   A3:     { w: 1123, h: 1587 },
@@ -126,6 +126,14 @@ export interface PDFExportSettings extends DocStyle {
    *  file name pre-filled as ".pdf". Ignored when there is no source note. */
   prefillSaveLocation: boolean;
 
+  // ── Custom CSS for .mpdf-doc ────────────────────────────────────────────────
+  /** Toggle for adding the ability to modify the built in CSS for export.
+   * The path shouldn't be changed... but it can be, I guess (no settings-tab for it)
+   * defaultCSS cannot be changed, but currentCSS can be modified by the user.
+  */
+   cssDocument : string;
+   customCssEnabled : boolean;
+   currentCss : string;
   // ── Callout colors ────────────────────────────────────────────────────────
   /** When true, individual callout types use their dedicated color below instead of accentColor. */
   useCalloutColors: boolean;
@@ -387,6 +395,10 @@ export const DEFAULT_SETTINGS: PDFExportSettings = {
   includeOutline: true,
   // Save location
   prefillSaveLocation: true,
+  // cssDocument
+  cssDocument: "_advanced-pdf-export/export.css.md",
+  customCssEnabled: false,
+  currentCss : DEFAULT_CSS,
   // Callout colors
   useCalloutColors: false,
   calloutNoteColor: "#2563eb",
