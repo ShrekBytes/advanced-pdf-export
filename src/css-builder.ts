@@ -336,7 +336,6 @@ function buildCalloutTypeCSS(s: PDFExportSettings): string {
   ${bqSel} {
     --calloutColor: ${c};
     /* Other properties are handled in CSS via var(--calloutColor) */
-  }
   }`; 
   }).join("\n");
 }
@@ -346,12 +345,12 @@ function buildCalloutTypeCSS(s: PDFExportSettings): string {
  *  export print HTML. */
 function formatFencedCss(content: string) : string {
   const sections = [...content.matchAll(/```css([\s\S]*?)```/g)].map( m => m[1].trim() );
-  const css = sections.join("\n\n").trim();
+  const css = "\n" + sections.join("\n\n").trim();
   return css;
 }
 
 export function buildDocCSS(s: PDFExportSettings, isRTL = false): string {
-  const hs = s.headingScale;
+
   const fontFamily = resolveFont(s);
   const codeFontFamily = resolveCodeFont(s);
   const tableHeaderTextColor =
@@ -378,7 +377,6 @@ export function buildDocCSS(s: PDFExportSettings, isRTL = false): string {
     --accentColor: ${s.accentColor};
     --bodyColor: ${s.bodyColor};
     --boldColor : ${s.boldColor};
-    --headingScale: ${hs};
     --headingColor: ${s.headingColor};
     --h1BorderBottom: ${s.h1BorderBottom ? `2px solid ${s.accentColor}`: "none"};
     --h1PaddingBottom: ${s.h1BorderBottom ? "6px" : "auto"};

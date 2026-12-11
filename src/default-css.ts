@@ -61,7 +61,7 @@ export const DEFAULT_CSS = `\
   direction: var(--textDirection);
 }
 .mpdf-doc *, .mpdf-doc *::before, .mpdf-doc *::after {
-    box-sizing: border-box; 
+    box-sizing: border-box;
 }
 .mpdf-doc strong, .mpdf-doc b { 
   font-weight: 700; 

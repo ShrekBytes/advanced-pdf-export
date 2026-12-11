@@ -9,7 +9,8 @@ var Kd=Object.create;var li=Object.defineProperty;var Xd=Object.getOwnPropertyDe
   direction: var(--textDirection);
 }
 .mpdf-doc *, .mpdf-doc *::before, .mpdf-doc *::after {
-    box-sizing: border-box; 
+    box-sizing: border-box;
+    color: var(--bodyColor); /* Secondary because the primary isn't working? */
 }
 .mpdf-doc strong, .mpdf-doc b { 
   font-weight: 700; 
