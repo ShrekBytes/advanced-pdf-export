@@ -192,7 +192,7 @@ var Kd=Object.create;var li=Object.defineProperty;var Xd=Object.getOwnPropertyDe
 }
 .mpdf-doc td {
   padding: 5px 10px;
-  border: 0.5px solid rgb(from var(--tableBorderColor) r g b / .20));
+  border: 0.5px solid rgb(from var(--tableBorderColor) r g b / .20);
   vertical-align: top;
 }
 /* Markdown column alignment (:--:) arrives as an align attribute on th/td \u2014 a
