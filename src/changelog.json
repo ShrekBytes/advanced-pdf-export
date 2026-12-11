@@ -1,5 +1,14 @@
 [
   {
+    "version": "4.9.0",
+    "date": "2026-12-11",
+    "changes": [
+      "Added custom colors for individual callout types.",
+      "Added style task checkboxes in PDF exports.",
+      "Added mixed page orientation support."
+    ]
+  },
+  {
     "version": "4.8.0",
     "date": "2026-10-29",
     "changes": [
@@ -65,14 +74,6 @@
       "Added a configurable table border color.",
       "Fixed the font weight applied to H2 headings.",
       "Removed the automatic uppercase styling from H4 headings."
-    ]
-  },
-  {
-    "version": "4.5.0",
-    "date": "2026-08-28",
-    "changes": [
-      "Added a bold text color setting.",
-      "Added a button to reset a preset's colors back to their defaults."
     ]
   }
 ]
