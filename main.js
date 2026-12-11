@@ -10,7 +10,6 @@ var Kd=Object.create;var li=Object.defineProperty;var Xd=Object.getOwnPropertyDe
 }
 .mpdf-doc *, .mpdf-doc *::before, .mpdf-doc *::after {
     box-sizing: border-box;
-    color: var(--bodyColor); /* Secondary because the primary isn't working? */
 }
 .mpdf-doc strong, .mpdf-doc b { 
   font-weight: 700; 
@@ -337,17 +336,17 @@ var Kd=Object.create;var li=Object.defineProperty;var Xd=Object.getOwnPropertyDe
   ${c} {
     --calloutColor: ${r};
     /* Other properties are handled in CSS via var(--calloutColor) */
-  }
   }`}).join(`
-`):""}function Js(t){return[...t.matchAll(/```css([\s\S]*?)```/g)].map(n=>n[1].trim()).join(`
+`):""}function Js(t){return`
+`+[...t.matchAll(/```css([\s\S]*?)```/g)].map(n=>n[1].trim()).join(`
 
-`).trim()}function $s(t,e=!1){let r=t.headingScale,n=ma(t),o=_s(t),i=rh(t.tableHeaderBg)<.35?"#fff":t.headingColor,a=th(t),s=ih(t),c="";return t.customCssEnabled?c=Js(t.currentCss):c=Js(Jt),(`
+`).trim()}function $s(t,e=!1){let r=ma(t),n=_s(t),o=rh(t.tableHeaderBg)<.35?"#fff":t.headingColor,i=th(t),a=ih(t),s="";return t.customCssEnabled?s=Js(t.currentCss):s=Js(Jt),(`
   .mpdf-doc {
     --pageSize: ${t.pageSize};
     --orientation: ${t.orientation};
     --preset: ${t.preset};
     --name: ${t.name};
-    --fontFamily: ${n};
+    --fontFamily: ${r};
     --fontSize: ${t.fontSize}px;
     --lineHeight: ${t.lineHeight};
     --paragraphSpacing: ${t.paragraphSpacing}em;
@@ -355,7 +354,6 @@ var Kd=Object.create;var li=Object.defineProperty;var Xd=Object.getOwnPropertyDe
     --accentColor: ${t.accentColor};
     --bodyColor: ${t.bodyColor};
     --boldColor : ${t.boldColor};
-    --headingScale: ${r};
     --headingColor: ${t.headingColor};
     --h1BorderBottom: ${t.h1BorderBottom?`2px solid ${t.accentColor}`:"none"};
     --h1PaddingBottom: ${t.h1BorderBottom?"6px":"auto"};
@@ -366,11 +364,11 @@ var Kd=Object.create;var li=Object.defineProperty;var Xd=Object.getOwnPropertyDe
     
     --blockQuoteBorderColor: ${t.blockquoteBorderColor};
     --blockQuoteBg: ${t.blockquoteBg};
-    --codeFontFamily: ${o};
+    --codeFontFamily: ${n};
     --codeBackground: ${t.codeBackground};
     --codeFontSize: ${t.codeFontSize}em;
     --tableHeaderBg: ${t.tableHeaderBg};
-    --tableHeaderTextColor: ${i};
+    --tableHeaderTextColor: ${o};
     --tableBorderColor: ${t.tableBorderColor};
     --tableStriping: ${t.tableStriped?`${t.tableHeaderBg}55`:"auto"};
     --pageBackground: ${t.pageBackground};
@@ -390,7 +388,7 @@ var Kd=Object.create;var li=Object.defineProperty;var Xd=Object.getOwnPropertyDe
     --calloutExampleColor: ${t.calloutExampleColor};
     --calloutQuoteColor: ${t.calloutQuoteColor};
     --calloutColor: var(--accentColor);
-  }`+a+s+c).trim()}function Kn(){let e=Array.from(activeDocument.head.querySelectorAll("style[id^='MJX-']")).map(n=>{try{if(n.sheet?.cssRules)return Array.from(n.sheet.cssRules).map(o=>o.cssText).join(`
+  }`+i+a+s).trim()}function Kn(){let e=Array.from(activeDocument.head.querySelectorAll("style[id^='MJX-']")).map(n=>{try{if(n.sheet?.cssRules)return Array.from(n.sheet.cssRules).map(o=>o.cssText).join(`
 `)}catch{}return n.textContent??""}).join(`
 `),r="";try{r=(activeDocument.adoptedStyleSheets??[]).map(o=>{try{return Array.from(o.cssRules).map(i=>i.cssText).join(`
 `)}catch{return""}}).filter(Boolean).join(`
