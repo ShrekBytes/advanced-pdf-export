@@ -433,7 +433,8 @@ export class PDFExportSettingTab extends PluginSettingTab {
                   });
               })
           }
-        }
+        },
+        // Add Directory Selector and File selector
       ]),
     ];
   }

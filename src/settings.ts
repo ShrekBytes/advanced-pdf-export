@@ -131,9 +131,10 @@ export interface PDFExportSettings extends DocStyle {
    * The path shouldn't be changed... but it can be, I guess (no settings-tab for it)
    * defaultCSS cannot be changed, but currentCSS can be modified by the user.
   */
-   cssDocument : string;
-   customCssEnabled : boolean;
-   currentCss : string;
+  cssDirectory: string,
+  cssDocument : string;
+  customCssEnabled : boolean;
+  currentCss: string;
   // ── Callout colors ────────────────────────────────────────────────────────
   /** When true, individual callout types use their dedicated color below instead of accentColor. */
   useCalloutColors: boolean;
@@ -396,7 +397,8 @@ export const DEFAULT_SETTINGS: PDFExportSettings = {
   // Save location
   prefillSaveLocation: true,
   // cssDocument
-  cssDocument: "_advanced-pdf-export/export.css.md",
+  cssDirectory: "_advanced-pdf-export",
+  cssDocument: "default.css.md",
   customCssEnabled: false,
   currentCss : DEFAULT_CSS,
   // Callout colors
