@@ -565,3 +565,25 @@ describe("buildPageLayouts page geometry", () => {
   });
 });
 
+
+describe("marking a block cut in mid-text", () => {
+  /** Splits a one-item list, whose leaf item goes through the inline splitter. */
+  const cut = (item: string, max: number) =>
+    splitListElement(el(`<ul><li>${item}</li></ul>`), (n) => (n.textContent ?? "").length <= max, true)!;
+
+  it("marks the first fragment and not the continuation", () => {
+    const [first, second] = cut("one two three four", 8);
+    expect(first.querySelector("[data-mpdf-cut]")?.tagName).toBe("LI");
+    expect(second.querySelector("[data-mpdf-cut]")).toBeNull();
+  });
+
+  it("marks only the paragraph that was cut", () => {
+    const [first] = cut("<p>aa bb</p><p>cc dd ee</p>", 10);
+    expect([...first.querySelectorAll("[data-mpdf-cut]")].map((n) => n.textContent)).toEqual(["cc dd"]);
+  });
+
+  it("leaves a line alone when it really ends at the cut", () => {
+    expect(cut("<p>aa bb</p>\n<p>cc dd</p>", 5)[0].querySelector("[data-mpdf-cut]")).toBeNull();
+    expect(cut("aa bb<br>\ncc dd", 5)[0].querySelector("[data-mpdf-cut]")).toBeNull();
+  });
+});

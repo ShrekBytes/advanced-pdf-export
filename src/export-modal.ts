@@ -20,8 +20,9 @@ import {
   getMathJaxCSSInlined, waitForMathJaxStylesheetStable,
 } from "./css-builder";
 import {
-  normalizeMarkdown, stripFrontmatter, frontmatterAsCodeBlock, stripCommentLines,
-  splitMarkdownSections, shareFootnoteDefinitions, isRTLContent, renderMarkdownToEl,
+  normalizeMarkdown, stripFrontmatter, frontmatterAsCodeBlock, preprocessAlignmentDirectives,
+  insertAlignment, insertAutoBreaks, stripCommentLines, splitMarkdownSections,
+  shareFootnoteDefinitions, isRTLContent, renderMarkdownToEl,
 } from "./markdown";
 import {
   paginateEl, buildPageLayouts, extractOutlineEntries, injectPDFOutline, PageGeometry, PageLayout,
@@ -271,6 +272,7 @@ export class PDFExportModal extends Modal {
       "Tip: open this panel from a note's right-click menu, command palette,\n" +
       "or keyboard shortcut to auto-load the active note.\n\n" +
       "Use /// on its own line for a manual page break (or /// landscape / /// portrait).\n" +
+      "Use %% align: left | center | right | justify %% above a block to align it (or align-start / align-end for ranges).\n" +
       "Use --- for a horizontal rule.\n\n" +
       "Mermaid diagrams are supported:\n```mermaid\nflowchart LR\n  A --> B --> C\n```\n\n" +
       "Markdown tables:\n| Col A | Col B |\n|-------|-------|\n| Cell  | Cell  |";
@@ -390,6 +392,26 @@ export class PDFExportModal extends Modal {
     breakBtn.title = "Insert page break (///)";
     breakBtn.addEventListener("click", () => this.insertAtCursor("\n///\n"));
 
+    const alignCtrl = left.createDiv({ cls: "mpdf-ctrl" });
+    const alignSel = alignCtrl.createEl("select", { cls: "mpdf-select" });
+    alignSel.title = "Insert block or range alignment directive";
+    alignSel.setAttr("aria-label", "Insert alignment directive");
+    for (const [val, label] of [
+      ["", "Align…"],
+      ["left", "Left"],
+      ["center", "Center"],
+      ["right", "Right"],
+      ["justify", "Justify"],
+    ]) {
+      alignSel.createEl("option", { value: val, text: label });
+    }
+    alignSel.addEventListener("change", () => {
+      const mode = alignSel.value as "left" | "center" | "right" | "justify" | "";
+      if (!mode) return;
+      alignSel.value = "";
+      this.insertAlignmentDirective(mode);
+    });
+
     this.noteTitleEl = left.createDiv({ cls: "mpdf-topbar-title", text: "—" });
 
     this.pageCountEl = right.createSpan({ cls: "mpdf-page-count", text: "— pages" });
@@ -434,6 +456,15 @@ export class PDFExportModal extends Modal {
     ta.focus();
   }
 
+  private insertAlignmentDirective(mode: "left" | "center" | "right" | "justify") {
+    const ta = this.editorEl;
+    const edit = insertAlignment(ta.value, ta.selectionStart, ta.selectionEnd, mode);
+    ta.value = edit.value;
+    ta.selectionStart = ta.selectionEnd = edit.caret;
+    ta.focus();
+    this.render();
+  }
+
   // ── Render ──────────────────────────────────────────────────────────────────
 
   // immediate=true  → run on the next frame (button click, Ctrl+Enter, onOpen).
@@ -465,48 +496,6 @@ export class PDFExportModal extends Modal {
     }
   }
 
-  // Inserts `///` before H1/H2 headings, skipping headings inside fenced
-  // code blocks and the very first heading in the document.
-  private static insertAutoBreaks(
-    md: string,
-    breakH1: boolean,
-    breakH2: boolean,
-  ): string {
-    if (!breakH1 && !breakH2) return md;
-
-    const lines = md.split("\n");
-    const out: string[] = [];
-    let inFence = false;
-    let fenceMarker = "";
-
-    for (const line of lines) {
-      if (!inFence) {
-        const open = line.match(/^(`{3,}|~{3,})/);
-        if (open) {
-          inFence     = true;
-          fenceMarker = open[1];
-        } else if (out.length > 0) {
-          if      (breakH1 && /^# /.test(line))  out.push("///");
-          else if (breakH2 && /^## /.test(line)) out.push("///");
-        }
-      } else {
-        // Close fence: same character, at least as long.
-        const close = line.match(/^(`{3,}|~{3,})\s*$/);
-        if (
-          close &&
-          close[1][0] === fenceMarker[0] &&
-          close[1].length >= fenceMarker.length
-        ) {
-          inFence     = false;
-          fenceMarker = "";
-        }
-      }
-      out.push(line);
-    }
-
-    return out.join("\n");
-  }
-
   private async doRender(token: number) {
     const s = this.plugin.settings;
     let md = normalizeMarkdown(this.editorEl.value);
@@ -517,15 +506,19 @@ export class PDFExportModal extends Modal {
       md = frontmatterAsCodeBlock(md);
     }
 
-    // Drop comment-only lines before rendering: inside a paragraph Obsidian
-    // leaves a <br> behind for each one, which removeEmptyBlocks cannot see.
-    md = stripCommentLines(md);
-
     if (s.includeFilenameAsTitle && this.currentFile) {
       md = `# ${this.currentFile.basename}\n\n${md}`;
     }
 
-    md = PDFExportModal.insertAutoBreaks(md, s.autoBreakH1, s.autoBreakH2);
+    // Order matters: alignment has to see every page break, automatic ones
+    // included, to carry its state across them, and has to read its `%% … %%`
+    // directives before stripCommentLines drops them.
+    md = insertAutoBreaks(md, s.autoBreakH1, s.autoBreakH2);
+    md = preprocessAlignmentDirectives(md);
+
+    // Drop comment-only lines before rendering: inside a paragraph Obsidian
+    // leaves a <br> behind for each one, which removeEmptyBlocks cannot see.
+    md = stripCommentLines(md);
 
     // Sections render separately, so each needs its own copy of the footnote
     // definitions it cites, wherever in the note they were written (#60).
@@ -987,8 +980,14 @@ export class PDFExportModal extends Modal {
       ${docCSS}
     `;
 
+    // `hyphens: auto` follows the document language. Pages were measured in
+    // Obsidian's document, so the export must declare the same one or justified
+    // text wraps differently and a full page gets clipped.
+    const lang = activeDocument.documentElement.lang;
+    const langAttr = lang ? ` lang="${escapeHTML(lang)}"` : "";
+
     const fullHTML = `<!DOCTYPE html>
-<html>
+<html${langAttr}>
 <head>
 <meta charset="UTF-8">
 <title>${escapeHTML(this.currentFile?.basename ?? "Export")}</title>
