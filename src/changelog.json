@@ -1,5 +1,15 @@
 [
   {
+    "version": "4.10.0",
+    "date": "2026-12-21",
+    "changes": [
+      "Fixed footnotes lost when a page break separates them from their markers.",
+      "Added compact alignment selector to export panel toolbar.",
+      "Added per-block and range text alignment directives in markdown.",
+      "Added global text alignment setting and CSS rules."
+    ]
+  },
+  {
     "version": "4.9.0",
     "date": "2026-12-11",
     "changes": [
@@ -65,15 +75,6 @@
       "Added release notes after an update.",
       "Fixed keep markdown table column alignment in headers.",
       "Added pre-fill the save dialog with the note's folder and name."
-    ]
-  },
-  {
-    "version": "4.6.0",
-    "date": "2026-09-23",
-    "changes": [
-      "Added a configurable table border color.",
-      "Fixed the font weight applied to H2 headings.",
-      "Removed the automatic uppercase styling from H4 headings."
     ]
   }
 ]
