@@ -21,7 +21,8 @@ import {
 } from "./css-builder";
 import {
   normalizeMarkdown, stripFrontmatter, frontmatterAsCodeBlock, preprocessAlignmentDirectives,
-  stripCommentLines, splitMarkdownSections, shareFootnoteDefinitions, isRTLContent, renderMarkdownToEl,
+  insertAlignment, insertAutoBreaks, stripCommentLines, splitMarkdownSections,
+  shareFootnoteDefinitions, isRTLContent, renderMarkdownToEl,
 } from "./markdown";
 import {
   paginateEl, buildPageLayouts, extractOutlineEntries, injectPDFOutline, PageGeometry, PageLayout,
@@ -457,22 +458,9 @@ export class PDFExportModal extends Modal {
 
   private insertAlignmentDirective(mode: "left" | "center" | "right" | "justify") {
     const ta = this.editorEl;
-    const start = ta.selectionStart;
-    const end = ta.selectionEnd;
-    const leading = start > 0 && ta.value[start - 1] !== "\n" ? "\n" : "";
-
-    if (start < end) {
-      const selected = ta.value.slice(start, end);
-      const trailing = end < ta.value.length && ta.value[end] !== "\n" ? "\n" : "";
-      const wrapped = `${leading}%% align-start: ${mode} %%\n${selected}\n%% align-end %%${trailing}`;
-      ta.value = ta.value.slice(0, start) + wrapped + ta.value.slice(end);
-      ta.selectionStart = ta.selectionEnd = start + wrapped.length;
-    } else {
-      const directive = `${leading}%% align: ${mode} %%\n`;
-      ta.value = ta.value.slice(0, start) + directive + ta.value.slice(end);
-      ta.selectionStart = ta.selectionEnd = start + directive.length;
-    }
-
+    const edit = insertAlignment(ta.value, ta.selectionStart, ta.selectionEnd, mode);
+    ta.value = edit.value;
+    ta.selectionStart = ta.selectionEnd = edit.caret;
     ta.focus();
     this.render();
   }
@@ -508,48 +496,6 @@ export class PDFExportModal extends Modal {
     }
   }
 
-  // Inserts `///` before H1/H2 headings, skipping headings inside fenced
-  // code blocks and the very first heading in the document.
-  private static insertAutoBreaks(
-    md: string,
-    breakH1: boolean,
-    breakH2: boolean,
-  ): string {
-    if (!breakH1 && !breakH2) return md;
-
-    const lines = md.split("\n");
-    const out: string[] = [];
-    let inFence = false;
-    let fenceMarker = "";
-
-    for (const line of lines) {
-      if (!inFence) {
-        const open = line.match(/^(`{3,}|~{3,})/);
-        if (open) {
-          inFence     = true;
-          fenceMarker = open[1];
-        } else if (out.length > 0) {
-          if      (breakH1 && /^# /.test(line))  out.push("///");
-          else if (breakH2 && /^## /.test(line)) out.push("///");
-        }
-      } else {
-        // Close fence: same character, at least as long.
-        const close = line.match(/^(`{3,}|~{3,})\s*$/);
-        if (
-          close &&
-          close[1][0] === fenceMarker[0] &&
-          close[1].length >= fenceMarker.length
-        ) {
-          inFence     = false;
-          fenceMarker = "";
-        }
-      }
-      out.push(line);
-    }
-
-    return out.join("\n");
-  }
-
   private async doRender(token: number) {
     const s = this.plugin.settings;
     let md = normalizeMarkdown(this.editorEl.value);
@@ -560,18 +506,19 @@ export class PDFExportModal extends Modal {
       md = frontmatterAsCodeBlock(md);
     }
 
-    // Extract alignment directives before stripCommentLines drops `%% ... %%` comments.
+    if (s.includeFilenameAsTitle && this.currentFile) {
+      md = `# ${this.currentFile.basename}\n\n${md}`;
+    }
+
+    // Order matters: alignment has to see every page break, automatic ones
+    // included, to carry its state across them, and has to read its `%% … %%`
+    // directives before stripCommentLines drops them.
+    md = insertAutoBreaks(md, s.autoBreakH1, s.autoBreakH2);
     md = preprocessAlignmentDirectives(md);
 
     // Drop comment-only lines before rendering: inside a paragraph Obsidian
     // leaves a <br> behind for each one, which removeEmptyBlocks cannot see.
     md = stripCommentLines(md);
-
-    if (s.includeFilenameAsTitle && this.currentFile) {
-      md = `# ${this.currentFile.basename}\n\n${md}`;
-    }
-
-    md = PDFExportModal.insertAutoBreaks(md, s.autoBreakH1, s.autoBreakH2);
 
     // Sections render separately, so each needs its own copy of the footnote
     // definitions it cites, wherever in the note they were written (#60).
@@ -1033,8 +980,14 @@ export class PDFExportModal extends Modal {
       ${docCSS}
     `;
 
+    // `hyphens: auto` follows the document language. Pages were measured in
+    // Obsidian's document, so the export must declare the same one or justified
+    // text wraps differently and a full page gets clipped.
+    const lang = activeDocument.documentElement.lang;
+    const langAttr = lang ? ` lang="${escapeHTML(lang)}"` : "";
+
     const fullHTML = `<!DOCTYPE html>
-<html>
+<html${langAttr}>
 <head>
 <meta charset="UTF-8">
 <title>${escapeHTML(this.currentFile?.basename ?? "Export")}</title>

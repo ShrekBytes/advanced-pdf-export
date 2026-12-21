@@ -96,6 +96,45 @@ function trimLeadingWhitespace(el: HTMLElement): void {
   }
 }
 
+/**
+ * Marks the block a cut ran through, so CSS can justify its last line: the text
+ * continues on the next page, but CSS sees the end of a block and leaves that
+ * line ragged. Only the innermost block is marked, since text-align-last
+ * inherits and would also stretch the real last lines of earlier paragraphs.
+ */
+function markCutBlock(el: HTMLElement, first: HTMLElement, target: Text, offset: number): void {
+  let block = target.parentElement;
+  let depth = 0;
+  while (block && block !== el && !BLOCK_TAGS.has(block.tagName)) block = block.parentElement;
+  if (!block || !BLOCK_TAGS.has(block.tagName)) return;
+  for (let node: HTMLElement | null = block; node && node !== el; node = node.parentElement) depth++;
+
+  // Whitespace between two child blocks: neither of them was cut.
+  if (Array.from(block.children).some((child) => BLOCK_TAGS.has(child.tagName))) return;
+
+  // Nothing left to continue, so this really is the block's last line.
+  const rest = activeDocument.createRange();
+  rest.selectNodeContents(block);
+  rest.setStart(target, offset);
+  if (!rest.toString().trim()) return;
+  // Likewise when the cut falls right before a hard break.
+  const upcoming = Array.from(rest.cloneContents().childNodes).find(
+    (node) => node.nodeName === "BR" || node.textContent?.trim(),
+  );
+  if (upcoming?.nodeName === "BR") return;
+
+  let cut: Element | null = first;
+  for (let i = 0; i < depth; i++) cut = cut?.lastElementChild ?? null;
+  if (!cut) return;
+
+  // A line ended by a hard break is meant to be short.
+  let tail = cut.lastChild;
+  while (tail && tail.nodeType === Node.TEXT_NODE && !tail.textContent?.trim()) tail = tail.previousSibling;
+  if (tail?.nodeName === "BR") return;
+
+  cut.setAttribute("data-mpdf-cut", "");
+}
+
 function buildInlineSplitAt(
   el: HTMLElement,
   splitOffset: number,
@@ -129,6 +168,7 @@ function buildInlineSplitAt(
 
   const first = el.cloneNode(false) as HTMLElement;
   first.appendChild(range1.cloneContents());
+  markCutBlock(el, first, target, localOffset);
 
   const second = el.cloneNode(false) as HTMLElement;
   second.appendChild(range2.cloneContents());

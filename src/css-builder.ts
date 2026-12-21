@@ -307,7 +307,9 @@ function buildBlockAlignOverrideCSS(): string {
       ([align, props]) =>
         `  .mpdf-doc [data-mpdf-align="${align}"],\n` +
         `  .mpdf-doc [data-mpdf-align="${align}"] p,\n` +
-        `  .mpdf-doc [data-mpdf-align="${align}"] li { ${props} }`,
+        `  .mpdf-doc [data-mpdf-align="${align}"] li { ${props} }\n` +
+        `  .mpdf-doc [data-mpdf-align="${align}"][data-mpdf-cut],\n` +
+        `  .mpdf-doc [data-mpdf-align="${align}"] [data-mpdf-cut] { text-align-last: ${align === "justify" ? "justify" : "auto"}; }`,
     )
     .join("\n");
 }
@@ -591,9 +593,16 @@ export function buildDocCSS(s: PDFExportSettings, isRTL = false): string {
     display: block;
   }
 
+  /* The paginator marks a block it cut in mid-text. Its last line runs on over the
+   * page, so a justified one fills the measure instead of ending ragged. */
+  ${s.textAlign === "justify" ? ".mpdf-doc p[data-mpdf-cut], .mpdf-doc li[data-mpdf-cut] { text-align-last: justify; }" : ""}
+
   /* Per-block alignment overrides stamped by applyAlignmentMarkers().
    * Code blocks stay isolated at the start edge even inside aligned containers. */
 ${buildBlockAlignOverrideCSS()}
+  /* The base th rule pins headers to the start edge; let them follow the block
+   * like body cells do, unless the column sets its own alignment. */
+  .mpdf-doc [data-mpdf-align] th:not([align]) { text-align: inherit; }
   .mpdf-doc [data-mpdf-align] pre,
   .mpdf-doc [data-mpdf-align] pre code { text-align: start; hyphens: none; }
   `.trim();

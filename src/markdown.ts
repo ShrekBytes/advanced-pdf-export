@@ -62,6 +62,48 @@ export interface MarkdownSection {
 
 const PAGE_BREAK_RE = /^[ \t]*\/{3}(?:[ \t]+(landscape|portrait))?[ \t]*$/i;
 
+/** Inserts `///` before H1/H2 headings, skipping headings inside fenced code
+ *  blocks and the very first line of the document. */
+export function insertAutoBreaks(
+  md: string,
+  breakH1: boolean,
+  breakH2: boolean,
+): string {
+  if (!breakH1 && !breakH2) return md;
+
+  const lines = md.split("\n");
+  const out: string[] = [];
+  let inFence = false;
+  let fenceMarker = "";
+
+  for (const line of lines) {
+    if (!inFence) {
+      const open = line.match(/^(`{3,}|~{3,})/);
+      if (open) {
+        inFence     = true;
+        fenceMarker = open[1];
+      } else if (out.length > 0) {
+        if      (breakH1 && /^# /.test(line))  out.push("///");
+        else if (breakH2 && /^## /.test(line)) out.push("///");
+      }
+    } else {
+      // Close fence: same character, at least as long.
+      const close = line.match(/^(`{3,}|~{3,})\s*$/);
+      if (
+        close &&
+        close[1][0] === fenceMarker[0] &&
+        close[1].length >= fenceMarker.length
+      ) {
+        inFence     = false;
+        fenceMarker = "";
+      }
+    }
+    out.push(line);
+  }
+
+  return out.join("\n");
+}
+
 /** Splits on `///` manual page-break markers, trimming and dropping empty sections. */
 export function splitMarkdownSections(
   md: string,
@@ -272,10 +314,12 @@ type AlignDirective =
   | { kind: "start"; align: BlockAlign }
   | { kind: "end" };
 
+// Up to three leading spaces, like stripCommentLines: deeper is indented code or
+// list content, where the text is literal.
 const ALIGN_COMMENT_RE =
-  /^[ \t]*(?:%%[ \t]*(align(?:-start)?)[ \t]*:[ \t]*(left|center|right|justify)[ \t]*%%|<!--[ \t]*(align(?:-start)?)[ \t]*:[ \t]*(left|center|right|justify)[ \t]*-->)[ \t]*$/i;
+  /^ {0,3}(?:%%[ \t]*(align(?:-start)?)[ \t]*:[ \t]*(left|center|right|justify)[ \t]*%%|<!--[ \t]*(align(?:-start)?)[ \t]*:[ \t]*(left|center|right|justify)[ \t]*-->)[ \t]*$/i;
 const ALIGN_END_RE =
-  /^[ \t]*(?:%%[ \t]*align-end[ \t]*%%|<!--[ \t]*align-end[ \t]*-->)[ \t]*$/i;
+  /^ {0,3}(?:%%[ \t]*align-end[ \t]*%%|<!--[ \t]*align-end[ \t]*-->)[ \t]*$/i;
 
 function parseAlignmentDirective(line: string): AlignDirective | null {
   if (ALIGN_END_RE.test(line)) return { kind: "end" };
@@ -286,47 +330,156 @@ function parseAlignmentDirective(line: string): AlignDirective | null {
   return keyword === "align-start" ? { kind: "start", align } : { kind: "next", align };
 }
 
+/** True for a line stripCommentLines drops. Counted via split, not regex: N `%%`
+ *  occurrences split the line into N+1 segments, and toggling at each `%%`
+ *  leaves the line's tail outside the comment only when the occurrence count is
+ *  even — i.e. an odd segment count. The tail must also be blank. So
+ *  "%%comment%%" (2 occurrences, 3 segments, blank tail) drops; "%%" (a
+ *  multi-line block's opener) and "%%a%% text %%" (tail ends inside the
+ *  comment, so "a text" is visible) both stay. */
+function isCommentOnlyLine(line: string): boolean {
+  if (!/^ {0,3}%%/.test(line)) return false;
+  const segments = line.split("%%");
+  return segments.length % 2 === 1 && !segments[segments.length - 1].trim();
+}
+
+type CommentCloser = "%%" | "-->";
+
+/** Tracks multi-line `%% … %%` and `<!-- … -->` blocks. Given the closer being
+ *  awaited before this line (null outside a comment), returns the one awaited
+ *  after it. Only a line *starting* with the opener counts, so a stray `%%` in
+ *  prose or inline code cannot swallow the rest of the note. */
+function nextCommentCloser(line: string, awaiting: CommentCloser | null): CommentCloser | null {
+  if (awaiting === "-->") return line.includes("-->") ? null : awaiting;
+  const oddPercents = line.split("%%").length % 2 === 0;
+  if (awaiting === "%%") return oddPercents ? null : awaiting;
+  if (/^ {0,3}%%/.test(line) && oddPercents) return "%%";
+  if (/^ {0,3}<!--/.test(line) && !line.includes("-->")) return "-->";
+  return null;
+}
+
 /**
  * Converts alignment comment directives (`%% align: ... %%`, `<!-- align: ... -->`,
- * `align-start`, `align-end`) outside fenced code blocks into isolated HTML marker
- * spans so Obsidian's MarkdownRenderer preserves them for `applyAlignmentMarkers`.
+ * `align-start`, `align-end`) into isolated HTML marker spans so Obsidian's
+ * MarkdownRenderer preserves them for `applyAlignmentMarkers`. Directives in
+ * code or inside a longer comment are left alone.
+ *
+ * Markers are written lazily, right before the next visible line, rather than
+ * where the directive stood. Sections render separately, so state must be
+ * restated after a page break; and a section holding only a marker would
+ * otherwise print as a blank page. Nesting is resolved here too: ending an inner
+ * range restates the outer one, so the DOM pass only tracks one range.
  */
 export function preprocessAlignmentDirectives(md: string): string {
   const out: string[] = [];
   const fenceState = { inFence: false, marker: "" };
-  let activeRange: BlockAlign | null = null;
+  let awaiting: CommentCloser | null = null;
+  const ranges: BlockAlign[] = [];
+  let pending: BlockAlign | null = null;
+  /** The range the current section's markers have declared so far. */
+  let declared: BlockAlign | null = null;
+
+  // Blank lines around the marker isolate it in its own <p> without interfering
+  // with adjacent headings, lists, blockquotes, or callouts.
+  const emit = (token: string) =>
+    out.push("", `<span class="mpdf-align-marker mpdf-align-${token}"></span>`, "");
+
+  const declare = () => {
+    const range = ranges[ranges.length - 1] ?? null;
+    if (range !== declared) emit(range ? `start-${range}` : "end");
+    declared = range;
+    if (pending) emit(`next-${pending}`);
+    pending = null;
+  };
 
   for (const line of normalizeMarkdown(md).split("\n")) {
-    if (updateFenceState(line, fenceState) || fenceState.inFence) {
+    // Checked first because splitMarkdownSections cuts here regardless of context.
+    if (PAGE_BREAK_RE.test(line)) {
+      declared = null;
       out.push(line);
       continue;
     }
 
-    const directive = parseAlignmentDirective(line);
-    if (directive) {
-      let token: string;
-      if (directive.kind === "next") {
-        token = `mpdf-align-next-${directive.align}`;
-      } else if (directive.kind === "start") {
-        activeRange = directive.align;
-        token = `mpdf-align-start-${directive.align}`;
-      } else {
-        activeRange = null;
-        token = "mpdf-align-end";
+    if (!awaiting) {
+      const wasInFence = fenceState.inFence;
+      if (updateFenceState(line, fenceState) || wasInFence) {
+        if (!wasInFence) declare();
+        out.push(line);
+        continue;
       }
-      // Blank lines around the marker isolate it in its own <p> without interfering
-      // with adjacent headings, lists, blockquotes, or callouts.
-      out.push("", `<span class="mpdf-align-marker ${token}"></span>`, "");
-      continue;
+
+      const directive = parseAlignmentDirective(line);
+      if (directive) {
+        if (directive.kind === "next") pending = directive.align;
+        else if (directive.kind === "start") ranges.push(directive.align);
+        else ranges.pop();
+        // The directive ends the paragraph above it, as any comment line does.
+        out.push("");
+        continue;
+      }
     }
 
+    const inComment = awaiting !== null;
+    awaiting = nextCommentCloser(line, awaiting);
+    if (!inComment && !awaiting && line.trim() && !isCommentOnlyLine(line)) declare();
     out.push(line);
-    if (activeRange && PAGE_BREAK_RE.test(line)) {
-      out.push("", `<span class="mpdf-align-marker mpdf-align-start-${activeRange}"></span>`, "");
-    }
   }
 
   return out.join("\n");
+}
+
+/** Lines that are a block of their own, so a paragraph never extends past them. */
+function isStandaloneLine(line: string): boolean {
+  return /^ {0,3}#{1,6}(?:\s|$)/.test(line) || PAGE_BREAK_RE.test(line) || parseAlignmentDirective(line) !== null;
+}
+
+/**
+ * Adds an alignment directive to the editor text: above the block holding the
+ * caret, or as a range around every block the selection touches. Always on block
+ * boundaries — a directive in mid-paragraph would cut the paragraph in two.
+ */
+export function insertAlignment(
+  value: string, start: number, end: number, mode: BlockAlign,
+): { value: string; caret: number } {
+  // Text inside frontmatter has no alignment, and a directive there breaks the YAML.
+  const bodyStart = FRONTMATTER_BLOCK.exec(value)?.[0].length ?? 0;
+  const head = value.slice(0, bodyStart);
+  const lines = value.slice(bodyStart).split("\n");
+  const hasSelection = start < end;
+
+  // Fenced lines, mapped to the first and last line of their fence.
+  const fences: { first: number; last: number }[] = [];
+  const fenceState = { inFence: false, marker: "" };
+  lines.forEach((line, i) => {
+    const wasInFence = fenceState.inFence;
+    updateFenceState(line, fenceState);
+    if (!wasInFence && fenceState.inFence) fences.push({ first: i, last: i });
+    else if (wasInFence) fences[fences.length - 1].last = i;
+  });
+  const fenceAt = (i: number) => fences.find((f) => i >= f.first && i <= f.last);
+
+  const lineAt = (offset: number) =>
+    value.slice(bodyStart, Math.max(bodyStart, offset)).split("\n").length - 1;
+  const joins = (above: number, below: number) =>
+    lines[above].trim() !== "" && lines[below].trim() !== "" &&
+    !isStandaloneLine(lines[above]) && !isStandaloneLine(lines[below]) &&
+    !fenceAt(above) && !fenceAt(below);
+
+  let first = lineAt(start);
+  // A selection ending just after a newline does not include the next line.
+  let last = lineAt(hasSelection && value[end - 1] === "\n" ? end - 1 : end);
+  last = Math.max(first, last);
+  first = fenceAt(first)?.first ?? first;
+  last = fenceAt(last)?.last ?? last;
+  while (first > 0 && joins(first - 1, first)) first--;
+  while (last < lines.length - 1 && joins(last, last + 1)) last++;
+
+  const opening = hasSelection ? `%% align-start: ${mode} %%` : `%% align: ${mode} %%`;
+  if (hasSelection) lines.splice(last + 1, 0, "%% align-end %%");
+  lines.splice(first, 0, opening);
+  // Keep the caret on the text it was on, now one line further down.
+  const caret = Math.max(end, bodyStart) + opening.length + 1;
+  return { value: head + lines.join("\n"), caret };
 }
 
 export function stripCommentLines(md: string): string {
@@ -337,18 +490,7 @@ export function stripCommentLines(md: string): string {
       out.push(line);
       continue;
     }
-    // A comment-only line: opens with `%%`, its comment closes on this same
-    // line, and nothing visible follows. Counted via split, not regex: N `%%`
-    // occurrences split the line into N+1 segments, and toggling at each `%%`
-    // leaves the line's tail outside the comment only when the occurrence count
-    // is even — i.e. an odd segment count. The tail must also be blank. So
-    // "%%comment%%" (2 occurrences, 3 segments, blank tail) drops; "%%" (a
-    // multi-line block's opener) and "%%a%% text %%" (tail ends inside the
-    // comment, so "a text" is visible) both stay.
-    if (/^ {0,3}%%/.test(line)) {
-      const segments = line.split("%%");
-      if (segments.length % 2 === 1 && !segments[segments.length - 1].trim()) continue;
-    }
+    if (isCommentOnlyLine(line)) continue;
     out.push(line);
   }
   return out.join("\n");
@@ -464,6 +606,10 @@ export function applyAlignmentMarkers(root: HTMLElement): void {
         continue;
       }
     }
+
+    // Left behind by a stripped comment and about to be dropped by
+    // removeEmptyBlocks, so it must not use up a directive meant for real content.
+    if (child.tagName === "P" && !child.textContent?.trim() && child.children.length === 0) continue;
 
     const effective = nextAlign ?? rangeAlign;
     if (effective && child.tagName !== "PRE") {

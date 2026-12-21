@@ -2,8 +2,9 @@
 
 import { describe, it, expect } from "vitest";
 import {
-  applyAlignmentMarkers, frontmatterAsCodeBlock, preprocessAlignmentDirectives, removeEmptyBlocks,
-  shareFootnoteDefinitions, splitMarkdownSections, stripCommentLines, stripFrontmatter,
+  applyAlignmentMarkers, frontmatterAsCodeBlock, insertAlignment, insertAutoBreaks,
+  preprocessAlignmentDirectives, removeEmptyBlocks, shareFootnoteDefinitions,
+  splitMarkdownSections, stripCommentLines, stripFrontmatter,
 } from "./markdown";
 
 // These fixtures are hand-written from Obsidian's reported output shape, not
@@ -476,5 +477,104 @@ describe("shareFootnoteDefinitions", () => {
   it("keeps each section's orientation", () => {
     const out = shareFootnoteDefinitions(splitMarkdownSections("A[^1].\n\n/// landscape\n\n[^1]: B."));
     expect(out.map((s) => s.orientation)).toEqual(["portrait", "landscape"]);
+  });
+});
+
+// The text pipeline in the order doRender runs it.
+describe("alignment across the pipeline", () => {
+  const sections = (md: string, h1 = false) =>
+    splitMarkdownSections(stripCommentLines(preprocessAlignmentDirectives(insertAutoBreaks(md, h1, false))))
+      .map((s) => s.content);
+  const visible = (s: string) => s.replace(/<span class="mpdf-align-marker[^>]*><\/span>/g, "").trim();
+  const tokens = (s: string) => [...s.matchAll(/mpdf-align-((?:next|start)-\w+|end)/g)].map((m) => m[1]);
+
+  it("keeps a directive with the heading an automatic break precedes", () => {
+    const out = sections("%% align: center %%\n# Title", true);
+    expect(out.map(visible)).toEqual(["# Title"]);
+    expect(tokens(out[0])).toEqual(["next-center"]);
+  });
+
+  it("carries a range across automatic breaks", () => {
+    const out = sections("%% align-start: justify %%\n# A\ntext\n# B\ntext\n%% align-end %%", true);
+    expect(out.map(tokens)).toEqual([["start-justify"], ["start-justify"]]);
+  });
+
+  it("adds no page for a section holding only directives or comments", () => {
+    expect(sections("%% align-start: justify %%\nText\n///\n%% align-end %%").map(visible)).toEqual(["Text"]);
+    expect(sections("%% align-start: justify %%\nText\n///\n///\nMore").map(visible)).toEqual(["Text", "More"]);
+    expect(sections("%% align-start: justify %%\nText\n///\n%% note %%").map(visible)).toEqual(["Text"]);
+  });
+
+  it("returns to the outer range when an inner one ends, also after a break", () => {
+    const md = "%% align-start: justify %%\na\n%% align-start: center %%\nb\n%% align-end %%\nc\n///\nd\n%% align-end %%\ne";
+    expect(sections(md).map(tokens)).toEqual([
+      ["start-justify", "start-center", "start-justify"],
+      ["start-justify", "end"],
+    ]);
+  });
+
+  it("leaves directives in indented code and list-nested fences literal", () => {
+    for (const md of [
+      "text\n\n    %% align: center %%",
+      "text\n\n\t%% align: center %%",
+      "- a\n\n    ```\n    %% align: center %%\n    ```",
+    ]) expect(preprocessAlignmentDirectives(md)).toBe(md);
+  });
+
+  it("ignores directives inside multi-line comments", () => {
+    for (const [open, close] of [["%%", "%%"], ["<!--", "-->"]]) {
+      const inner = open === "%%" ? "<!-- align-start: right -->" : "%% align-start: right %%";
+      const md = `${open}\n${inner}\nold\n${close}\n///\nPage 2`;
+      expect(preprocessAlignmentDirectives(md)).toBe(md);
+    }
+  });
+
+  it("is not thrown off by a stray %% in prose", () => {
+    expect(tokens(preprocessAlignmentDirectives("Use `%%` here.\n\n%% align: center %%\nText"))).toEqual(["next-center"]);
+  });
+
+  it("applies a directive to the content after a multi-line comment", () => {
+    const out = preprocessAlignmentDirectives("%% align: center %%\n%%\nnote\n%%\nText");
+    expect(out.indexOf("next-center")).toBeGreaterThan(out.indexOf("note"));
+  });
+
+  it("does not spend a directive on an empty paragraph", () => {
+    const root = document.createElement("div");
+    root.innerHTML = '<p><span class="mpdf-align-marker mpdf-align-next-center"></span></p><p></p><p>x</p>';
+    applyAlignmentMarkers(root);
+    expect(root.lastElementChild?.getAttribute("data-mpdf-align")).toBe("center");
+  });
+});
+
+describe("insertAlignment", () => {
+  /** `|` marks the caret, or both ends of a selection. */
+  const run = (marked: string) => {
+    const [a, b, c] = marked.split("|");
+    const value = a + b + (c ?? "");
+    const end = c === undefined ? a.length : a.length + b.length;
+    const out = insertAlignment(value, a.length, end, "center");
+    return out.value.slice(0, out.caret) + "|" + out.value.slice(out.caret);
+  };
+
+  it("puts the directive above the paragraph holding the caret", () => {
+    expect(run("One\n\nThe quick\nbrown| fox")).toBe("One\n\n%% align: center %%\nThe quick\nbrown| fox");
+  });
+
+  it("does not reach past a heading", () => {
+    expect(run("# H\nte|xt")).toBe("# H\n%% align: center %%\nte|xt");
+    expect(run("text\n# H|")).toBe("text\n%% align: center %%\n# H|");
+  });
+
+  it("wraps whole blocks around a partial selection", () => {
+    expect(run("a |b\n\nc| d\n\ne")).toBe("%% align-start: center %%\na b\n\nc| d\n%% align-end %%\n\ne");
+  });
+
+  it("does not take in the line after a selection ending in a newline", () => {
+    expect(run("|# H\n|text").replace("|", "")).toBe("%% align-start: center %%\n# H\n%% align-end %%\ntext");
+  });
+
+  it("stays out of fenced code and frontmatter", () => {
+    expect(run("```\na\n\nb|\n```")).toBe("%% align: center %%\n```\na\n\nb|\n```");
+    expect(run("---\nk|: v\n---\nText").replace("|", "")).toBe("---\nk: v\n---\n%% align: center %%\nText");
   });
 });

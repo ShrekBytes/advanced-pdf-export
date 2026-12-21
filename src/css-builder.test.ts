@@ -244,3 +244,18 @@ describe("buildDocCSS callout colors", () => {
     expect(dangerBody).toContain(`background: ${DEFAULT_SETTINGS.calloutDangerColor}12 !important`);
   });
 });
+
+describe("buildDocCSS alignment details", () => {
+  it("lets headers without a column alignment follow an aligned block", () => {
+    expect(textAlignFor(buildDocCSS(DEFAULT_SETTINGS), ".mpdf-doc [data-mpdf-align] th:not([align])")).toBe("inherit");
+  });
+
+  it("fills the last line of a cut paragraph only where text is justified", () => {
+    const rule = ".mpdf-doc p[data-mpdf-cut]";
+    expect(buildDocCSS({ ...DEFAULT_SETTINGS, textAlign: "justify" })).toContain(rule);
+    const css = buildDocCSS({ ...DEFAULT_SETTINGS, textAlign: "auto" });
+    expect(css).not.toContain(rule);
+    expect(css).toContain('[data-mpdf-align="justify"] [data-mpdf-cut] { text-align-last: justify; }');
+    expect(css).toContain('[data-mpdf-align="center"] [data-mpdf-cut] { text-align-last: auto; }');
+  });
+});
