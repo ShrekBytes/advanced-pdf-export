@@ -1,5 +1,14 @@
 [
   {
+    "version": "4.11.0",
+    "date": "2026-12-27",
+    "changes": [
+      "Added link to the PDF's folder in the export finished notice.",
+      "Added Enable HTML setting for the note body, header, and footer.",
+      "Reverted alignment selector in the export panel toolbar."
+    ]
+  },
+  {
     "version": "4.10.0",
     "date": "2026-12-21",
     "changes": [
@@ -64,17 +73,6 @@
     "changes": [
       "Added release notes on the GitHub release page.",
       "Fixed release notes that read as sentences."
-    ]
-  },
-  {
-    "version": "4.7.0",
-    "date": "2026-09-30",
-    "changes": [
-      "Fixed make the commit check and the generator agree on what is readable.",
-      "Fixed fail the changelog generator loudly instead of guessing.",
-      "Added release notes after an update.",
-      "Fixed keep markdown table column alignment in headers.",
-      "Added pre-fill the save dialog with the note's folder and name."
     ]
   }
 ]
