@@ -2,8 +2,8 @@
 
 import { describe, it, expect } from "vitest";
 import {
-  applyAlignmentMarkers, frontmatterAsCodeBlock, insertAlignment, insertAutoBreaks,
-  preprocessAlignmentDirectives, removeEmptyBlocks, shareFootnoteDefinitions,
+  applyAlignmentMarkers, frontmatterAsCodeBlock, insertAutoBreaks, literalizeHTML,
+  preprocessAlignmentDirectives, removeEmptyBlocks, restoreLiteralHTML, shareFootnoteDefinitions,
   splitMarkdownSections, stripCommentLines, stripFrontmatter,
 } from "./markdown";
 
@@ -546,35 +546,75 @@ describe("alignment across the pipeline", () => {
   });
 });
 
-describe("insertAlignment", () => {
-  /** `|` marks the caret, or both ends of a selection. */
-  const run = (marked: string) => {
-    const [a, b, c] = marked.split("|");
-    const value = a + b + (c ?? "");
-    const end = c === undefined ? a.length : a.length + b.length;
-    const out = insertAlignment(value, a.length, end, "center");
-    return out.value.slice(0, out.caret) + "|" + out.value.slice(out.caret);
-  };
+describe("literalizeHTML", () => {
+  /** Tags that would show as text, marked with `‹`. */
+  const run = (md: string) => literalizeHTML(md).replaceAll("\uE03C", "‹");
 
-  it("puts the directive above the paragraph holding the caret", () => {
-    expect(run("One\n\nThe quick\nbrown| fox")).toBe("One\n\n%% align: center %%\nThe quick\nbrown| fox");
+  it("neutralizes opening, closing and multi-line tags", () => {
+    expect(run('a <b>x</b> <br/>\n<div\nclass="y">')).toBe('a ‹b>x‹/b> ‹br/>\n‹div\nclass="y">');
   });
 
-  it("does not reach past a heading", () => {
-    expect(run("# H\nte|xt")).toBe("# H\n%% align: center %%\nte|xt");
-    expect(run("text\n# H|")).toBe("text\n%% align: center %%\n# H|");
+  it("leaves code, math, comments, autolinks and link targets alone", () => {
+    for (const md of [
+      "```html\n<b>\n```", "- x\n  ~~~\n  <b>\n  ~~~", "> ```\n> <b>\n> ```",
+      "```\n<b> never closed", "$a <b >c$", "$\\$5 <b >c$", "$a +\nb <c >d$", "%% <b> %%",
+      "- a\n\n  ```mermaid\n  A[x<br>y]\n  ```", "<!--\n<b>\n\n<i>\n-->", "$$\na <b >c\n$$", "<!-- align: center -->",
+      "<https://example.com>", "<jane@example.com>", "[x](<my file.md>)", "\\<b>", "1 < 2",
+    ]) expect(run(md)).toBe(md);
   });
 
-  it("wraps whole blocks around a partial selection", () => {
-    expect(run("a |b\n\nc| d\n\ne")).toBe("%% align-start: center %%\na b\n\nc| d\n%% align-end %%\n\ne");
+  it("resumes after code and is not fooled by prices or stray backticks", () => {
+    expect(run("```\n<i>\n```\n<b>")).toBe("```\n<i>\n```\n‹b>");
+    expect(run("$5 <b> and $6")).toBe("$5 ‹b> and $6");
+    expect(run("a ` b\n\n<b> `")).toBe("a ` b\n\n‹b> `");
   });
 
-  it("does not take in the line after a selection ending in a newline", () => {
-    expect(run("|# H\n|text").replace("|", "")).toBe("%% align-start: center %%\n# H\n%% align-end %%\ntext");
+  it.each([
+    ["a fence left open in a callout", "> [!tip]\n> ```bash\n> npm i\n\nText <u>"],
+    ["a fence left open in a list item", "- ```\n  code\n\n<u>"],
+    ["an indented fence line inside a fence", "````md\n\n    ````\n````\n\n<u>"],
+    ["a quoted fence line inside a fence", "```\n> ```\nend\n```\n\n<u>"],
+    ["a fence line in indented code", "Type this:\n\n    ```\n\nThen <u>"],
+    ["backticks in a ~~~ info string", "~~~ js `x`\n<b>\n~~~\n<u>"],
+    ["a page break inside a fence", "```\n<b>\n///\n<u>"],
+    ["stray backticks in list items", "- use ` here\n- Text <u>\n- or ` here"],
+    ["stray backticks in a table", "| a ` | <u> ` |"],
+    ["$$ in prose", "Bash uses $$ here.\n\nText <u>\n\nand $$ again"],
+    ["a fence inside a comment", "%%\n```\nold\n%%\n\nText <u>"],
+    ["a backtick inside a comment", "%% it's ` %%\nText <u> `c`"],
+    ["an inline <!-- that never closes in its paragraph", "foo <!-- note\n\nText <u> -->"],
+    ["text after a comment block", "<!--\nnote\n--> <u>"],
+    ["a tag that only looks like a link target", "[note](<u>x</u>)"],
+  ])("still literalizes past %s", (_name, md) => {
+    const out = run(md);
+    expect(out).toContain("‹u>");
+    expect(out).not.toContain("<u>");
   });
 
-  it("stays out of fenced code and frontmatter", () => {
-    expect(run("```\na\n\nb|\n```")).toBe("%% align: center %%\n```\na\n\nb|\n```");
-    expect(run("---\nk|: v\n---\nText").replace("|", "")).toBe("---\nk: v\n---\n%% align: center %%\nText");
+  it("literalizes inline code too, since it is restored after rendering", () => {
+    expect(run("`<b>`")).toBe("`‹b>`");
+  });
+
+  it("leaves alignment markers working", () => {
+    const md = preprocessAlignmentDirectives(literalizeHTML("%% align: center %%\n<u>\n\n<!-- align: right -->\nb"));
+    expect(md).toContain('<span class="mpdf-align-marker mpdf-align-next-center">');
+    expect(md).toContain('<span class="mpdf-align-marker mpdf-align-next-right">');
+    expect(md).not.toContain("<u>");
+  });
+
+  it("restores attributes and encoded links", () => {
+    const root = document.createElement("div");
+    root.innerHTML = '<img alt="\uE03Cb>"><a href="https://x.com/%EE%80%BC/b">x</a>';
+    restoreLiteralHTML(root);
+    expect(root.querySelector("img")?.getAttribute("alt")).toBe("<b>");
+    expect(root.querySelector("a")?.getAttribute("href")).toBe("https://x.com/%3C/b");
+  });
+
+  it("shows the original text once restored", () => {
+    const root = document.createElement("div");
+    root.innerHTML = `<p>${literalizeHTML("<u>x</u>")}</p>`;
+    restoreLiteralHTML(root);
+    expect(root.textContent).toBe("<u>x</u>");
+    expect(root.querySelector("u")).toBeNull();
   });
 });

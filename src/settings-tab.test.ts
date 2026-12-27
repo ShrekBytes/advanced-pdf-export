@@ -149,3 +149,13 @@ describe("PDFExportSettingTab callout accordion", () => {
     expect(calloutPickers.every((p) => !isVisible(p.visible))).toBe(true);
   });
 });
+
+describe("PDFExportSettingTab HTML", () => {
+  it("offers a single Enable HTML toggle", () => {
+    const { tab } = makeTab();
+    const items = tab.getSettingDefinitions().filter(isGroup).flatMap((g) => g.items ?? []);
+    const matches = items.filter((i) => /html/i.test(i.name ?? "")) as SettingDefinitionControl[];
+
+    expect(matches.map((i) => i.control)).toMatchObject([{ type: "toggle", key: "enableHTML" }]);
+  });
+});

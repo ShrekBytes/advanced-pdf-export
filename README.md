@@ -35,7 +35,7 @@ If this plugin saves you time, consider **[supporting the project](https://shrek
 - **Full layout control** — margins, font family/size/line height, paragraph spacing, heading scale, text alignment, colors
 - **Page frame** — optional border drawn around the outer edge of every page (solid, dashed, dotted, double, groove, or ridge)
 - **Background** — solid color or a background image with fit, scope (full page or content area only), and opacity controls
-- **Header & footer** — custom text, customizable page numbers (`{{current}}` / `{{total}}` template placeholders), alignment, font size/color, optional banner image, and first-page suppression
+- **Header & footer** — custom text or HTML, customizable page numbers (`{{current}}` / `{{total}}` template placeholders), alignment, font size/color, optional banner image, and first-page suppression
 - **PDF outline (bookmarks)** — heading-based bookmark tree embedded in the exported PDF; most PDF readers display it in a side panel
 - **Print** — send the rendered document straight to any installed printer, or your OS's own "Save as PDF" dialog, via **Export PDF ▾ → Print…**
 
@@ -91,7 +91,7 @@ Search for **Advanced PDF Export** in **Settings → Community Plugins → Brows
 
 **Change style or page settings** — use the **Style**, **Size**, and **Orient** dropdowns in the topbar. Changes re-render automatically.
 
-**Align text globally or per block** — choose the default document alignment in **Settings → Advanced PDF Export → Typography → Text alignment** (`Auto`, `Left`, `Center`, `Right`, or `Justify`). `Auto` keeps the note's natural reading order. Put `%% align: justify %%` (or `left`, `center`, `right`) on its own line above a block to align only that paragraph, heading, list, quote, or callout. Standard HTML comments such as `<!-- align: center -->` work the same way. Wrap several blocks between `%% align-start: justify %%` and `%% align-end %%` to align a whole range; ranges can be nested and continue across page breaks. Or use the **Align** menu in the topbar. Comment directives stay hidden in Obsidian Reading View.
+**Align text globally or per block** — choose the default document alignment in **Settings → Advanced PDF Export → Typography → Text alignment** (`Auto`, `Left`, `Center`, `Right`, or `Justify`). `Auto` keeps the note's natural reading order. Put `%% align: justify %%` (or `left`, `center`, `right`) on its own line above a block to align only that paragraph, heading, list, quote, or callout. Standard HTML comments such as `<!-- align: center -->` work the same way. Wrap several blocks between `%% align-start: justify %%` and `%% align-end %%` to align a whole range; ranges can be nested and continue across page breaks. Comment directives stay hidden in Obsidian Reading View.
 
 **Export** — click **⬇ Export PDF** to open a native save dialog and write the PDF to disk. The dialog opens pre-filled in the note's own folder with the note's file name as `.pdf`, so there's nothing to re-pick each time; turn off **Settings → Output → Pre-fill save location** if you'd rather it start from scratch. Click the **▾** next to the button for **Print…**, which sends the document to any installed printer or your OS's own "Save as PDF" dialog instead.
 
@@ -212,6 +212,7 @@ All settings take effect after closing the settings panel.
 
 | Setting | Description |
 |---|---|
+| Enable HTML | Renders HTML tags in the note, header, and footer, e.g. for links and images (default on); when off, tags are shown as plain text, except inside embedded notes. Scripts are removed. In the header and footer, links and image sources must be full URLs (e.g. `https://`), content is placed with Alignment rather than absolute positioning, and tall content needs a larger Height |
 | Hide frontmatter | Strip the YAML frontmatter block (`--- … ---`) from preview and PDF; when off, show it as a YAML code block |
 | Include file name as title | Prepends the note's filename as an H1 at the top of the PDF |
 | Underline links | Applies to both internal and external links |

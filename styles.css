@@ -374,3 +374,8 @@
   color: var(--text-muted);
   font-style: italic;
 }
+
+/* Saved path in the export notice: long paths have no spaces to wrap at. */
+.mpdf-saved-path {
+  overflow-wrap: anywhere;
+}

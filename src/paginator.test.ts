@@ -499,10 +499,13 @@ describe("splitTableElement — a row with more than one oversized cell", () => 
   });
 });
 
+/** Stands in for Obsidian's sanitizer, which only exists inside the app. */
+const stripScripts = (html: string): string => html.replace(/<script.*?<\/script>/g, "");
+
 describe("buildPageLayouts page geometry", () => {
   it("builds standard layouts when pageGeometries is not provided", () => {
     const pages = [[el("<p>Page 1</p>")], [el("<p>Page 2</p>")]];
-    const layouts = buildPageLayouts(pages, DEFAULT_SETTINGS, "Test Note");
+    const layouts = buildPageLayouts(pages, DEFAULT_SETTINGS, "Test Note", stripScripts);
 
     expect(layouts).toHaveLength(2);
     expect(layouts[0].pageNum).toBe(1);
@@ -543,7 +546,7 @@ describe("buildPageLayouts page geometry", () => {
       },
     ];
 
-    const layouts = buildPageLayouts(pages, DEFAULT_SETTINGS, "Test Note", geometries);
+    const layouts = buildPageLayouts(pages, DEFAULT_SETTINGS, "Test Note", stripScripts, geometries);
 
     expect(layouts).toHaveLength(2);
 
@@ -565,6 +568,57 @@ describe("buildPageLayouts page geometry", () => {
   });
 });
 
+
+describe("buildPageLayouts header and footer text", () => {
+  const layoutWith = (overrides: Partial<typeof DEFAULT_SETTINGS>, title = "Test Note") =>
+    buildPageLayouts([[el("<p>Page 1</p>")]], { ...DEFAULT_SETTINGS, ...overrides }, title, stripScripts)[0];
+
+  it("shows markup literally when HTML is off", () => {
+    const layout = layoutWith({
+      enableHTML: false,
+      headerText: "Jane <jane@example.com>", headerAlignment: "right",
+      footerText: "<b>R&D</b>", footerTextAlignment: "left", showPageNumbers: false,
+    });
+
+    expect(layout.headerRight).toBe("Jane &lt;jane@example.com&gt;");
+    expect(layout.footerLeft).toBe("&lt;b&gt;R&amp;D&lt;/b&gt;");
+  });
+
+  it("renders header and footer HTML, sanitized, by default", () => {
+    const layout = layoutWith({
+      headerText: "<a href='https://ko-fi.com/x'>Tip</a><script>bad()</script>", headerAlignment: "left",
+      footerText: "<b>Me</b><script>bad()</script>", footerTextAlignment: "center", showPageNumbers: false,
+    });
+
+    expect(layout.headerLeft).toBe("<a href='https://ko-fi.com/x'>Tip</a>");
+    expect(layout.footerCenter).toBe("<b>Me</b>");
+  });
+
+  it("keeps an address in angle brackets visible while HTML is on", () => {
+    const layout = layoutWith({ headerText: "<b>Jane</b> <jane@example.com> 1 < 2", headerAlignment: "left" });
+
+    expect(layout.headerLeft).toBe("<b>Jane</b> &lt;jane@example.com> 1 &lt; 2");
+  });
+
+  it.each([
+    ["if a <b then c", "if a &lt;b then c"],
+    ["a <!-- c", "a &lt;!-- c"],
+    ["<Draft> List<String>", "&lt;Draft> List&lt;String>"],
+    ["a<br/>b <!-- c -->", "a<br/>b <!-- c -->"],
+    ["<svg viewBox='0 0 1 1'><path d='M0 0'/></svg>", "<svg viewBox='0 0 1 1'><path d='M0 0'/></svg>"],
+  ])("keeps text that is not a real tag: %s", (headerText, expected) => {
+    expect(layoutWith({ headerText, headerAlignment: "left" }).headerLeft).toBe(expected);
+  });
+
+  it("never treats the note title in the page number as HTML", () => {
+    const layout = layoutWith({
+      footerText: "<b>Me</b>", footerTextAlignment: "right",
+      showPageNumbers: true, pageNumberPosition: "right", pageNumberFormat: "{{title}} {{current}}",
+    }, "Q&A <draft>");
+
+    expect(layout.footerRight).toBe("<b>Me</b> — Q&amp;A &lt;draft&gt; 1");
+  });
+});
 
 describe("marking a block cut in mid-text", () => {
   /** Splits a one-item list, whose leaf item goes through the inline splitter. */

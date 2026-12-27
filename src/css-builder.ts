@@ -31,15 +31,6 @@ export function resolvePageDims(s: PDFExportSettings): { w: number; h: number } 
   return PAGE_SIZES[s.pageSize] ?? PAGE_SIZES["A4"];
 }
 
-export function escapeHTML(s: string): string {
-  return s
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
 // Escapes `</style` in CSS text to prevent the HTML parser from ending the
 // <style> block early, regardless of where the sequence appears.
 export function escapeCSSForStyle(css: string): string {
@@ -486,6 +477,7 @@ export function buildDocCSS(s: PDFExportSettings, isRTL = false): string {
     margin: ${s.paragraphSpacing * 1.5}em 0;
   }
   .mpdf-doc img { max-width: 100%; height: auto; display: block; margin: ${s.paragraphSpacing}em auto; border-radius: ${clampImageRadius(s.imageRadius)}px; }
+  .mpdf-hf a { color: inherit; }
   .mpdf-doc a { color: ${s.accentColor}; ${s.linkUnderline ? "" : "text-decoration: none;"} }
   /* postProcessRenderedHTML removes the external-link class, but some themes
      re-inject it at render time. This rule is cheap defense-in-depth. */

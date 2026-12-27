@@ -428,60 +428,6 @@ export function preprocessAlignmentDirectives(md: string): string {
   return out.join("\n");
 }
 
-/** Lines that are a block of their own, so a paragraph never extends past them. */
-function isStandaloneLine(line: string): boolean {
-  return /^ {0,3}#{1,6}(?:\s|$)/.test(line) || PAGE_BREAK_RE.test(line) || parseAlignmentDirective(line) !== null;
-}
-
-/**
- * Adds an alignment directive to the editor text: above the block holding the
- * caret, or as a range around every block the selection touches. Always on block
- * boundaries — a directive in mid-paragraph would cut the paragraph in two.
- */
-export function insertAlignment(
-  value: string, start: number, end: number, mode: BlockAlign,
-): { value: string; caret: number } {
-  // Text inside frontmatter has no alignment, and a directive there breaks the YAML.
-  const bodyStart = FRONTMATTER_BLOCK.exec(value)?.[0].length ?? 0;
-  const head = value.slice(0, bodyStart);
-  const lines = value.slice(bodyStart).split("\n");
-  const hasSelection = start < end;
-
-  // Fenced lines, mapped to the first and last line of their fence.
-  const fences: { first: number; last: number }[] = [];
-  const fenceState = { inFence: false, marker: "" };
-  lines.forEach((line, i) => {
-    const wasInFence = fenceState.inFence;
-    updateFenceState(line, fenceState);
-    if (!wasInFence && fenceState.inFence) fences.push({ first: i, last: i });
-    else if (wasInFence) fences[fences.length - 1].last = i;
-  });
-  const fenceAt = (i: number) => fences.find((f) => i >= f.first && i <= f.last);
-
-  const lineAt = (offset: number) =>
-    value.slice(bodyStart, Math.max(bodyStart, offset)).split("\n").length - 1;
-  const joins = (above: number, below: number) =>
-    lines[above].trim() !== "" && lines[below].trim() !== "" &&
-    !isStandaloneLine(lines[above]) && !isStandaloneLine(lines[below]) &&
-    !fenceAt(above) && !fenceAt(below);
-
-  let first = lineAt(start);
-  // A selection ending just after a newline does not include the next line.
-  let last = lineAt(hasSelection && value[end - 1] === "\n" ? end - 1 : end);
-  last = Math.max(first, last);
-  first = fenceAt(first)?.first ?? first;
-  last = fenceAt(last)?.last ?? last;
-  while (first > 0 && joins(first - 1, first)) first--;
-  while (last < lines.length - 1 && joins(last, last + 1)) last++;
-
-  const opening = hasSelection ? `%% align-start: ${mode} %%` : `%% align: ${mode} %%`;
-  if (hasSelection) lines.splice(last + 1, 0, "%% align-end %%");
-  lines.splice(first, 0, opening);
-  // Keep the caret on the text it was on, now one line further down.
-  const caret = Math.max(end, bodyStart) + opening.length + 1;
-  return { value: head + lines.join("\n"), caret };
-}
-
 export function stripCommentLines(md: string): string {
   const out: string[] = [];
   const fenceState = { inFence: false, marker: "" };
@@ -530,6 +476,8 @@ function slugifyHeading(text: string): string {
 // preserving styles embedded inside SVGs (mermaid stores its theme CSS there),
 // and drops blocks that rendered empty (handled by removeEmptyBlocks below).
 function postProcessRenderedHTML(root: HTMLElement): void {
+  restoreLiteralHTML(root);
+
   // Stable, deduplicated IDs so in-page anchor links work across shadow DOMs.
   const seen = new Map<string, number>();
   root.querySelectorAll("h1,h2,h3,h4,h5,h6").forEach((el) => {
@@ -662,6 +610,148 @@ export function removeEmptyBlocks(root: HTMLElement): void {
   for (let i = blocks.length - 1; i >= 0; i--) {
     const el = blocks[i];
     if (!(el.textContent ?? "").trim() && el.children.length === 0) el.remove();
+  }
+}
+
+// ─── Literal HTML (enableHTML off) ─────────────────────────────────────────────
+
+// Private-use stand-in for `<`. An entity would print as `&lt;` wherever the
+// renderer sees code this file did not recognise, such as indented code.
+const LITERAL_LT = "\uE03C";
+
+const TAG_START_RE = /<(?=[!?]|\/?[a-zA-Z][\w-]*(?:[\s/>]|$))/gm;
+const literalizeTags = (text: string): string => text.replace(TAG_START_RE, LITERAL_LT);
+
+// Inline constructs the renderer must see untouched. None but display math on its
+// own line can cross a blank line. Code spans are matched only to be literalized
+// whole: their stand-ins are restored, so a mispaired backtick cannot hide a tag.
+const WITHIN_BLOCK = /(?:(?!\n[ \t>]*\n)[^])*?/.source;
+const INLINE_RE = new RegExp([
+  /\\[^]/.source,                                                        // backslash escape
+  /\]\(<[^<>\n]*>(?=[ \t)])/.source,                                     // [text](<url>)
+  `(?<!\`)(?<ticks>\`+)(?!\`)${WITHIN_BLOCK}(?<!\`)\\k<ticks>(?!\`)`,    // code span
+  /(?<=^[ \t>]*(?:(?:[-*+]|\d+[.)])[ \t]+)?)\$\$[^]*?\$\$/.source,       // display math block
+  `\\$\\$${WITHIN_BLOCK}\\$\\$`,                                         // display math in text
+  /\$(?![\s$])(?:\\[^]|(?!\n[ \t>]*\n)[^$\\])*?(?<!\s)\$(?!\d)/.source,  // inline math
+  `%%${WITHIN_BLOCK}%%`,                                                 // Obsidian comment
+  `<!--${WITHIN_BLOCK}-->`,                                              // HTML comment
+  TAG_START_RE.source,
+].join("|"), "gm");
+
+const literalizeInline = (text: string): string =>
+  text.replace(INLINE_RE, (match) => {
+    if (match === "<") return LITERAL_LT;
+    return match[0] === "`" ? literalizeTags(match) : match;
+  });
+
+/** `"quote"`, or the content indent of a list item. */
+type MarkdownContainer = "quote" | number;
+
+/** Strips the open containers' prefixes off a line, stopping at the first one the
+ *  line has left. Returns how many still hold, and the text inside them. */
+function enterContainers(line: string, open: MarkdownContainer[]): { depth: number; rest: string } {
+  let rest = line;
+  let depth = 0;
+  for (; depth < open.length; depth++) {
+    const container = open[depth];
+    if (container === "quote") {
+      const prefix = /^ {0,3}> ?/.exec(rest);
+      if (!prefix) break;
+      rest = rest.slice(prefix[0].length);
+    } else if (rest.trim()) {
+      if (rest.search(/\S/) < container) break;
+      rest = rest.slice(container);
+    }
+  }
+  return { depth, rest };
+}
+
+/**
+ * Makes HTML tags in markdown show as text. Code, math, comments and
+ * `<https://…>` autolinks are left alone. restoreLiteralHTML() must run on the
+ * rendered result.
+ *
+ * Fences are tracked through the quotes and list items they sit in, because a
+ * fence ends with its container and a deeper-indented one is just content.
+ */
+export function literalizeHTML(md: string): string {
+  const out: string[] = [];
+  let text: string[] = [];
+  const flush = () => {
+    if (text.length) out.push(literalizeInline(text.join("\n")));
+    text = [];
+  };
+
+  let open: MarkdownContainer[] = [];
+  let fence: string | null = null;
+  let awaiting: CommentCloser | null = null;
+
+  for (const line of md.split("\n")) {
+    // splitMarkdownSections cuts here whatever the context, so nothing carries over.
+    if (PAGE_BREAK_RE.test(line)) {
+      flush();
+      out.push(line);
+      open = [];
+      fence = awaiting = null;
+      continue;
+    }
+
+    if (awaiting) {
+      const closer: CommentCloser = awaiting;
+      awaiting = nextCommentCloser(line, awaiting);
+      const end = awaiting ? line.length : line.indexOf(closer) + closer.length;
+      out.push(line.slice(0, end) + literalizeInline(line.slice(end)));
+      continue;
+    }
+
+    const entered = enterContainers(line.replace(/\t/g, "    "), open);
+    let rest = entered.rest;
+    if (fence !== null && entered.depth === open.length) {
+      out.push(line);
+      const closer = /^ {0,3}(`{3,}|~{3,}) *$/.exec(rest)?.[1];
+      if (closer && closer[0] === fence[0] && closer.length >= fence.length) fence = null;
+      continue;
+    }
+    fence = null;
+    open.length = entered.depth;
+
+    for (;;) {
+      const quote = /^ {0,3}> ?/.exec(rest);
+      const item = quote ? null : /^( {0,3}(?:[-*+]|\d{1,9}[.)]))( +|$)/.exec(rest);
+      if (quote) open.push("quote");
+      // Five or more spaces after the marker are indented code inside the item.
+      else if (item) open.push(item[1].length + (item[2].length > 4 ? 1 : Math.max(1, item[2].length)));
+      else break;
+      rest = rest.slice(quote ? quote[0].length : open[open.length - 1] as number);
+    }
+
+    fence = /^ {0,3}(`{3,}(?=[^`]*$)|~{3,})/.exec(rest)?.[1] ?? null;
+    if (fence === null) awaiting = nextCommentCloser(rest, null);
+    if (fence !== null || awaiting) {
+      flush();
+      out.push(line);
+    } else {
+      text.push(line);
+    }
+  }
+  flush();
+  return out.join("\n");
+}
+
+/** Turns literalizeHTML()'s stand-ins back into visible `<` characters. */
+export function restoreLiteralHTML(root: HTMLElement): void {
+  const walker = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    if (node.nodeValue?.includes(LITERAL_LT)) node.nodeValue = node.nodeValue.replaceAll(LITERAL_LT, "<");
+  }
+  const encoded = encodeURIComponent(LITERAL_LT);
+  for (const name of ["alt", "title", "aria-label", "href", "data-href"]) {
+    root.querySelectorAll(`[${name}]`).forEach((el) => {
+      const value = el.getAttribute(name) ?? "";
+      const restored = value.replaceAll(LITERAL_LT, "<").replaceAll(encoded, "%3C");
+      if (restored !== value) el.setAttribute(name, restored);
+    });
   }
 }
 
