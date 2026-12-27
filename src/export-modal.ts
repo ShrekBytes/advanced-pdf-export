@@ -62,6 +62,7 @@ interface ElectronRemote {
       filters: { name: string; extensions: string[] }[];
     }): Promise<{ canceled: boolean; filePath?: string }>;
   };
+  shell: { showItemInFolder(fullPath: string): void };
   BrowserWindow: new (options: {
     show: boolean;
     webPreferences: { nodeIntegration: boolean };
@@ -171,6 +172,22 @@ function buildHFInnerHTML(center: string, left: string, right: string): string {
   return center
     ? `<span style="flex:1;text-align:center;">${center}</span>`
     : `<span>${left}</span><span style="margin-left:auto;">${right}</span>`;
+}
+
+// ─── Export notice ────────────────────────────────────────────────────────────
+
+/** Announces the saved PDF, with its path as a link that reveals it in the
+ *  system file manager. Stays up longer than usual so there is time to click. */
+function showSavedNotice(remote: ElectronRemote, filePath: string): void {
+  const message = createFragment((frag) => {
+    frag.appendText("✓ PDF saved — ");
+    const link = frag.createEl("a", { cls: "mpdf-saved-path", text: filePath, title: "Show in folder", href: "#" });
+    link.addEventListener("click", (e) => {
+      e.preventDefault();
+      remote.shell.showItemInFolder(filePath);
+    });
+  });
+  new Notice(message, 10000);
 }
 
 // ─── File resolver ────────────────────────────────────────────────────────────
@@ -1099,9 +1116,10 @@ ${pageHTMLParts.join("\n")}
             console.warn("[advanced-pdf-export] outline injection failed:", outlineErr);
           }
         }
-        electron.require("fs").writeFile(res.filePath, data, (err: Error | null) => {
+        const { filePath } = res;
+        electron.require("fs").writeFile(filePath, data, (err: Error | null) => {
           if (err) new Notice("Advanced PDF Export — failed to save: " + err.message);
-          else     new Notice("✓ PDF saved — " + res.filePath);
+          else     showSavedNotice(remote, filePath);
           cleanupWin();
         });
       } catch (err: unknown) {
