@@ -4,13 +4,14 @@
 // Takes rendered HTML sections and distributes their block children into
 // page-height buckets, splitting oversized elements by natural unit (line,
 // row, list item, word/character). Also builds the per-page header/footer
-// text (buildPageLayouts) and, for export, injects a bookmark tree into the
+// HTML (buildPageLayouts) and, for export, injects a bookmark tree into the
 // finished PDF bytes derived from the same paginated headings. This is one
 // self-contained algorithm — nothing here talks to Obsidian or the DOM
 // outside of measuring already-rendered elements.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNull, PDFNumber } from "pdf-lib";
+import { escapeHTML } from "./escape-html";
 import { PDFExportSettings } from "./settings";
 
 /** One entry in the PDF outline/bookmark tree, extracted from the heading nodes. */
@@ -36,6 +37,7 @@ export interface PageLayout {
   pageShowsFooter: boolean;
   hasHeader: boolean;
   hasFooter: boolean;
+  // Header/footer slots hold HTML, already escaped or sanitized.
   headerLeft: string;
   headerCenter: string;
   headerRight: string;
@@ -913,16 +915,36 @@ function resolvePageNumberFormat(format: string, current: number, total: number,
     .replace(/\{\{\s*title\s*\}\}/g, title);
 }
 
+/** Escapes every `<` that does not open a complete, real HTML tag. A parser would
+ *  drop the text along with it: "a <b", "<Draft>", "Jane <jane@example.com>". */
+function escapeNonTags(text: string): string {
+  // Names inside inline SVG or MathML are not HTML elements, so don't judge them.
+  const hasForeign = /<(?:svg|math)[\s>]/i.test(text);
+  const isElement = (name: string) => hasForeign
+    || activeDocument.createElement(name).constructor.name !== "HTMLUnknownElement";
+  return text.replace(/<(?:(!--[^]*?-->)|(?=\/?([a-z][\w-]*)(?:[\s/][^>]*)?>)|)/gi,
+    (match, comment?: string, name?: string) => (comment || (name && isElement(name)) ? match : "&lt;"));
+}
+
 /** Converts paginated page-node arrays into fully-resolved PageLayout objects,
  *  computing header/footer text and page number strings for each page.
- *  noteTitle backs the {{title}} placeholder in pageNumberFormat. */
+ *  noteTitle backs the {{title}} placeholder in pageNumberFormat.
+ *
+ *  The header/footer slots are HTML, safe to insert as-is: user text is escaped,
+ *  or passed through sanitizeHTML when enableHTML is on, and page
+ *  numbers are always escaped since a note title may contain markup characters. */
 export function buildPageLayouts(
   allPages: HTMLElement[][],
   s: PDFExportSettings,
   noteTitle: string,
+  sanitizeHTML: (html: string) => string,
   pageGeometries?: PageGeometry[],
 ): PageLayout[] {
   const totalPages = allPages.length;
+  const toSlotHTML = (text: string) =>
+    s.enableHTML ? sanitizeHTML(escapeNonTags(text)) : escapeHTML(text);
+  const headerHTML = toSlotHTML(s.headerText);
+  const footerHTML = toSlotHTML(s.footerText);
   return allPages.map((pageNodes, i) => {
     const pageNum = i + 1;
     const pageShowsHeader = s.showHeaderOnFirstPage || i > 0;
@@ -931,16 +953,16 @@ export function buildPageLayouts(
     // Page-number offset: when footer is hidden on page 1 the numbering shifts by 1.
     const displayNum   = s.showFooterOnFirstPage ? s.pageNumberStart + i       : s.pageNumberStart + (i - 1);
     const displayTotal = s.showFooterOnFirstPage ? s.pageNumberStart + totalPages - 1 : s.pageNumberStart + totalPages - 2;
-    const numStr = resolvePageNumberFormat(s.pageNumberFormat, displayNum, displayTotal, noteTitle);
+    const numStr = escapeHTML(resolvePageNumberFormat(s.pageNumberFormat, displayNum, displayTotal, noteTitle));
 
     let footerLeft = "", footerRight = "", footerCenter = "";
     let headerLeft = "", headerCenter = "", headerRight = "";
 
     if (pageShowsFooter) {
-      if (s.footerText) {
-        if      (s.footerTextAlignment === "center") footerCenter = s.footerText;
-        else if (s.footerTextAlignment === "left")   footerLeft   = s.footerText;
-        else                                          footerRight  = s.footerText;
+      if (footerHTML) {
+        if      (s.footerTextAlignment === "center") footerCenter = footerHTML;
+        else if (s.footerTextAlignment === "left")   footerLeft   = footerHTML;
+        else                                          footerRight  = footerHTML;
       }
       // Place page number in its own zone; merge with a separator when both land in the same slot.
       if (s.showPageNumbers) {
@@ -952,13 +974,13 @@ export function buildPageLayouts(
     }
 
     if (pageShowsHeader) {
-      if (s.headerText) {
+      if (headerHTML) {
         if (s.headerAlignment === "center") {
-          headerCenter = s.headerText;
+          headerCenter = headerHTML;
         } else if (s.headerAlignment === "left") {
-          headerLeft = s.headerText;
+          headerLeft = headerHTML;
         } else {
-          headerRight = s.headerText;
+          headerRight = headerHTML;
         }
       }
     }

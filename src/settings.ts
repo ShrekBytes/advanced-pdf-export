@@ -56,6 +56,8 @@ export interface PDFExportSettings extends DocStyle {
   preset: string;
   headerText: string;
   footerText: string;
+  /** Render HTML in the note body, header and footer. When off, tags show literally. */
+  enableHTML: boolean;
   showHeader: boolean;
   showFooter: boolean;
   showHeaderBorder: boolean;
@@ -347,6 +349,7 @@ export const DEFAULT_SETTINGS: PDFExportSettings = {
   ...PRESETS["default"],
   headerText: "",
   footerText: "",
+  enableHTML: true,
   showHeader: true,
   showFooter: true,
   showHeaderBorder: false,

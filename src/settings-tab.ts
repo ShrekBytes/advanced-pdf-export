@@ -388,6 +388,7 @@ export class PDFExportSettingTab extends PluginSettingTab {
       ]),
 
       group("Behaviour", [
+        toggle("Enable HTML", "enableHTML", "Render HTML tags in the note, header, and footer, e.g. for links and images. When off, tags are shown as plain text."),
         toggle("Hide frontmatter", "hideFrontmatter", "Strip the YAML frontmatter block (--- … ---) from the preview and exported PDF. When off, it is shown as a YAML code block."),
         toggle("Include file name as title", "includeFilenameAsTitle", "Prepend the note's file name as an H1 heading at the top of the PDF."),
         toggle("Underline links", "linkUnderline", "Applies to both internal and external links."),

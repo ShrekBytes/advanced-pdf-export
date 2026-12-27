@@ -10,18 +10,19 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import {
-  App, Component, FileSystemAdapter, MarkdownView, Menu, Modal, Notice, TFile, setIcon,
+  App, Component, FileSystemAdapter, MarkdownView, Menu, Modal, Notice, TFile, sanitizeHTMLToDom, setIcon,
 } from "obsidian";
 import type MarkdownPDFPlugin from "./main";
 import { PAGE_SIZES, PRESETS, PDFExportSettings } from "./settings";
 import {
-  mmToPx, resolvePageDims, escapeHTML, escapeCSSForStyle, resolveImageUrl,
+  mmToPx, resolvePageDims, escapeCSSForStyle, resolveImageUrl,
   bgImageCssProps, buildDocCSS, resolveFont, getMathJaxCSS, stripAtFontFaces,
   getMathJaxCSSInlined, waitForMathJaxStylesheetStable,
 } from "./css-builder";
+import { escapeHTML } from "./escape-html";
 import {
   normalizeMarkdown, stripFrontmatter, frontmatterAsCodeBlock, preprocessAlignmentDirectives,
-  insertAutoBreaks, stripCommentLines, splitMarkdownSections,
+  insertAutoBreaks, literalizeHTML, stripCommentLines, splitMarkdownSections,
   shareFootnoteDefinitions, isRTLContent, renderMarkdownToEl,
 } from "./markdown";
 import {
@@ -135,31 +136,41 @@ function buildFrameOverlayHTML(s: PDFExportSettings): string {
   return `<div style="position:absolute;top:${inset};left:${inset};right:${inset};bottom:${inset};pointer-events:none;box-sizing:border-box;border:${frameBorderCSS(s)};"></div>`;
 }
 
-/** Appends center-or-left/right span nodes into a header/footer container element. */
+/** Sanitizes user-written HTML with Obsidian's own sanitizer, as a string. */
+function sanitizeHTML(html: string): string {
+  const holder = createDiv();
+  holder.appendChild(sanitizeHTMLToDom(html));
+  return holder.innerHTML;
+}
+
+/** Appends center-or-left/right span nodes into a header/footer container element.
+ *  The slots are already-safe HTML from buildPageLayouts; sanitizeHTMLToDom is
+ *  only here to parse them without assigning innerHTML. */
 function appendHFNodes(container: HTMLElement, center: string, left: string, right: string): void {
   if (!center && !left && !right) return;
   if (center) {
     const span = createSpan();
     span.className = "mpdf-hf-center";
-    span.textContent = center;
+    span.appendChild(sanitizeHTMLToDom(center));
     container.appendChild(span);
   } else {
     const leftSpan = createSpan();
-    leftSpan.textContent = left;
+    leftSpan.appendChild(sanitizeHTMLToDom(left));
     container.appendChild(leftSpan);
     const rightSpan = createSpan();
     rightSpan.className = "mpdf-hf-right";
-    rightSpan.textContent = right;
+    rightSpan.appendChild(sanitizeHTMLToDom(right));
     container.appendChild(rightSpan);
   }
 }
 
-/** Returns the inner HTML string for a header/footer bar (used in export HTML). */
+/** Returns the inner HTML string for a header/footer bar (used in export HTML).
+ *  The slots are already escaped or sanitized by buildPageLayouts. */
 function buildHFInnerHTML(center: string, left: string, right: string): string {
   if (!center && !left && !right) return "";
   return center
-    ? `<span style="flex:1;text-align:center;">${escapeHTML(center)}</span>`
-    : `<span>${escapeHTML(left)}</span><span style="margin-left:auto;">${escapeHTML(right)}</span>`;
+    ? `<span style="flex:1;text-align:center;">${center}</span>`
+    : `<span>${left}</span><span style="margin-left:auto;">${right}</span>`;
 }
 
 // ─── File resolver ────────────────────────────────────────────────────────────
@@ -481,6 +492,9 @@ export class PDFExportModal extends Modal {
       md = `# ${this.currentFile.basename}\n\n${md}`;
     }
 
+    // Before alignment, which adds marker spans of its own that must stay HTML.
+    if (!s.enableHTML) md = literalizeHTML(md);
+
     // Order matters: alignment has to see every page break, automatic ones
     // included, to carry its state across them, and has to read its `%% … %%`
     // directives before stripCommentLines drops them.
@@ -561,7 +575,7 @@ export class PDFExportModal extends Modal {
       if (section.overflowed) overflowed = true;
     }
 
-    const layouts = buildPageLayouts(allPages, s, this.currentFile?.basename ?? "", pageGeometries);
+    const layouts = buildPageLayouts(allPages, s, this.currentFile?.basename ?? "", sanitizeHTML, pageGeometries);
     this.layoutCache = { layouts, pw, ph, mTop, mLeft, mRight, footerH, headerH, contentW, contentH, docCSS: fullCSS, fontFamily: resolveFont(s), accentColor: s.accentColor, pageBackground: s.pageBackground, isRTL };
 
     this.drawPreview(this.layoutCache, s.previewScale);
@@ -723,7 +737,7 @@ export class PDFExportModal extends Modal {
       // ── Header text ──────────────────────────────────────────────────────────
       const hasHeader = layout.hasHeader;
       if (hasHeader) {
-        const hdr = createDiv();
+        const hdr = createDiv({ cls: "mpdf-hf" });
         hdr.setCssStyles({
           position: "absolute", top: `${mTop * 0.4}px`, left: `${mLeft}px`, right: `${mRight}px`,
           height: `${headerH}px`,
@@ -787,7 +801,7 @@ export class PDFExportModal extends Modal {
       // ── Footer text ───────────────────────────────────────────────────────────
       const hasFooter = layout.hasFooter;
       if (hasFooter) {
-        const footer = createDiv();
+        const footer = createDiv({ cls: "mpdf-hf" });
         footer.setCssStyles({
           position: "absolute", bottom: "0", left: "0", right: "0",
           height: `${footerH}px`, display: "flex", alignItems: "center",
@@ -895,13 +909,13 @@ export class PDFExportModal extends Modal {
       const hasExportHeader = layout.hasHeader;
       const headerBorder = s.showHeaderBorder ? `border-bottom:0.5px solid ${exportAccent}33;` : "";
       const headerHTML = hasExportHeader
-        ? `<div style="position:absolute;top:${mTop * 0.4}px;left:${mLeft}px;right:${mRight}px;height:${headerH}px;display:flex;align-items:center;font-size:${s.headerFontSize}px;color:${s.headerFontColor};font-family:${fontFamily};white-space:nowrap;${headerBorder}">${buildHFInnerHTML(layout.headerCenter, layout.headerLeft, layout.headerRight)}</div>`
+        ? `<div class="mpdf-hf" style="position:absolute;top:${mTop * 0.4}px;left:${mLeft}px;right:${mRight}px;height:${headerH}px;display:flex;align-items:center;font-size:${s.headerFontSize}px;color:${s.headerFontColor};font-family:${fontFamily};white-space:nowrap;${headerBorder}">${buildHFInnerHTML(layout.headerCenter, layout.headerLeft, layout.headerRight)}</div>`
         : "";
 
       const hasExportFooter = layout.hasFooter;
       const footerBorder = s.showFooterBorder ? `border-top:0.5px solid ${exportAccent}33;` : "";
       const footerHTML = hasExportFooter
-        ? `<div style="position:absolute;bottom:0;left:0;right:0;height:${footerH}px;display:flex;align-items:center;${footerBorder}padding:0 ${mRight}px 0 ${mLeft}px;font-size:${s.footerFontSize}px;color:${s.footerFontColor};font-family:${fontFamily};">${buildHFInnerHTML(layout.footerCenter, layout.footerLeft, layout.footerRight)}</div>`
+        ? `<div class="mpdf-hf" style="position:absolute;bottom:0;left:0;right:0;height:${footerH}px;display:flex;align-items:center;${footerBorder}padding:0 ${mRight}px 0 ${mLeft}px;font-size:${s.footerFontSize}px;color:${s.footerFontColor};font-family:${fontFamily};">${buildHFInnerHTML(layout.footerCenter, layout.footerLeft, layout.footerRight)}</div>`
         : "";
 
       const contentDivHTML = `<div class="mpdf-doc"${isRTL ? ' dir="rtl"' : ''} style="position:absolute;top:${mTop + headerH}px;left:${mLeft}px;width:${pageContentW}px;">${contentHTML}</div>`;
