@@ -2,7 +2,7 @@
 
 import { describe, it, expect } from "vitest";
 import {
-  applyAlignmentMarkers, frontmatterAsCodeBlock, insertAlignment, insertAutoBreaks,
+  applyAlignmentMarkers, frontmatterAsCodeBlock, insertAutoBreaks,
   preprocessAlignmentDirectives, removeEmptyBlocks, shareFootnoteDefinitions,
   splitMarkdownSections, stripCommentLines, stripFrontmatter,
 } from "./markdown";
@@ -543,38 +543,5 @@ describe("alignment across the pipeline", () => {
     root.innerHTML = '<p><span class="mpdf-align-marker mpdf-align-next-center"></span></p><p></p><p>x</p>';
     applyAlignmentMarkers(root);
     expect(root.lastElementChild?.getAttribute("data-mpdf-align")).toBe("center");
-  });
-});
-
-describe("insertAlignment", () => {
-  /** `|` marks the caret, or both ends of a selection. */
-  const run = (marked: string) => {
-    const [a, b, c] = marked.split("|");
-    const value = a + b + (c ?? "");
-    const end = c === undefined ? a.length : a.length + b.length;
-    const out = insertAlignment(value, a.length, end, "center");
-    return out.value.slice(0, out.caret) + "|" + out.value.slice(out.caret);
-  };
-
-  it("puts the directive above the paragraph holding the caret", () => {
-    expect(run("One\n\nThe quick\nbrown| fox")).toBe("One\n\n%% align: center %%\nThe quick\nbrown| fox");
-  });
-
-  it("does not reach past a heading", () => {
-    expect(run("# H\nte|xt")).toBe("# H\n%% align: center %%\nte|xt");
-    expect(run("text\n# H|")).toBe("text\n%% align: center %%\n# H|");
-  });
-
-  it("wraps whole blocks around a partial selection", () => {
-    expect(run("a |b\n\nc| d\n\ne")).toBe("%% align-start: center %%\na b\n\nc| d\n%% align-end %%\n\ne");
-  });
-
-  it("does not take in the line after a selection ending in a newline", () => {
-    expect(run("|# H\n|text").replace("|", "")).toBe("%% align-start: center %%\n# H\n%% align-end %%\ntext");
-  });
-
-  it("stays out of fenced code and frontmatter", () => {
-    expect(run("```\na\n\nb|\n```")).toBe("%% align: center %%\n```\na\n\nb|\n```");
-    expect(run("---\nk|: v\n---\nText").replace("|", "")).toBe("---\nk: v\n---\n%% align: center %%\nText");
   });
 });

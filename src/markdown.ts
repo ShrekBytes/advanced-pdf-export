@@ -428,60 +428,6 @@ export function preprocessAlignmentDirectives(md: string): string {
   return out.join("\n");
 }
 
-/** Lines that are a block of their own, so a paragraph never extends past them. */
-function isStandaloneLine(line: string): boolean {
-  return /^ {0,3}#{1,6}(?:\s|$)/.test(line) || PAGE_BREAK_RE.test(line) || parseAlignmentDirective(line) !== null;
-}
-
-/**
- * Adds an alignment directive to the editor text: above the block holding the
- * caret, or as a range around every block the selection touches. Always on block
- * boundaries — a directive in mid-paragraph would cut the paragraph in two.
- */
-export function insertAlignment(
-  value: string, start: number, end: number, mode: BlockAlign,
-): { value: string; caret: number } {
-  // Text inside frontmatter has no alignment, and a directive there breaks the YAML.
-  const bodyStart = FRONTMATTER_BLOCK.exec(value)?.[0].length ?? 0;
-  const head = value.slice(0, bodyStart);
-  const lines = value.slice(bodyStart).split("\n");
-  const hasSelection = start < end;
-
-  // Fenced lines, mapped to the first and last line of their fence.
-  const fences: { first: number; last: number }[] = [];
-  const fenceState = { inFence: false, marker: "" };
-  lines.forEach((line, i) => {
-    const wasInFence = fenceState.inFence;
-    updateFenceState(line, fenceState);
-    if (!wasInFence && fenceState.inFence) fences.push({ first: i, last: i });
-    else if (wasInFence) fences[fences.length - 1].last = i;
-  });
-  const fenceAt = (i: number) => fences.find((f) => i >= f.first && i <= f.last);
-
-  const lineAt = (offset: number) =>
-    value.slice(bodyStart, Math.max(bodyStart, offset)).split("\n").length - 1;
-  const joins = (above: number, below: number) =>
-    lines[above].trim() !== "" && lines[below].trim() !== "" &&
-    !isStandaloneLine(lines[above]) && !isStandaloneLine(lines[below]) &&
-    !fenceAt(above) && !fenceAt(below);
-
-  let first = lineAt(start);
-  // A selection ending just after a newline does not include the next line.
-  let last = lineAt(hasSelection && value[end - 1] === "\n" ? end - 1 : end);
-  last = Math.max(first, last);
-  first = fenceAt(first)?.first ?? first;
-  last = fenceAt(last)?.last ?? last;
-  while (first > 0 && joins(first - 1, first)) first--;
-  while (last < lines.length - 1 && joins(last, last + 1)) last++;
-
-  const opening = hasSelection ? `%% align-start: ${mode} %%` : `%% align: ${mode} %%`;
-  if (hasSelection) lines.splice(last + 1, 0, "%% align-end %%");
-  lines.splice(first, 0, opening);
-  // Keep the caret on the text it was on, now one line further down.
-  const caret = Math.max(end, bodyStart) + opening.length + 1;
-  return { value: head + lines.join("\n"), caret };
-}
-
 export function stripCommentLines(md: string): string {
   const out: string[] = [];
   const fenceState = { inFence: false, marker: "" };

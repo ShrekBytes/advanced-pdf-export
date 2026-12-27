@@ -21,7 +21,7 @@ import {
 } from "./css-builder";
 import {
   normalizeMarkdown, stripFrontmatter, frontmatterAsCodeBlock, preprocessAlignmentDirectives,
-  insertAlignment, insertAutoBreaks, stripCommentLines, splitMarkdownSections,
+  insertAutoBreaks, stripCommentLines, splitMarkdownSections,
   shareFootnoteDefinitions, isRTLContent, renderMarkdownToEl,
 } from "./markdown";
 import {
@@ -392,26 +392,6 @@ export class PDFExportModal extends Modal {
     breakBtn.title = "Insert page break (///)";
     breakBtn.addEventListener("click", () => this.insertAtCursor("\n///\n"));
 
-    const alignCtrl = left.createDiv({ cls: "mpdf-ctrl" });
-    const alignSel = alignCtrl.createEl("select", { cls: "mpdf-select" });
-    alignSel.title = "Insert block or range alignment directive";
-    alignSel.setAttr("aria-label", "Insert alignment directive");
-    for (const [val, label] of [
-      ["", "Align…"],
-      ["left", "Left"],
-      ["center", "Center"],
-      ["right", "Right"],
-      ["justify", "Justify"],
-    ]) {
-      alignSel.createEl("option", { value: val, text: label });
-    }
-    alignSel.addEventListener("change", () => {
-      const mode = alignSel.value as "left" | "center" | "right" | "justify" | "";
-      if (!mode) return;
-      alignSel.value = "";
-      this.insertAlignmentDirective(mode);
-    });
-
     this.noteTitleEl = left.createDiv({ cls: "mpdf-topbar-title", text: "—" });
 
     this.pageCountEl = right.createSpan({ cls: "mpdf-page-count", text: "— pages" });
@@ -454,15 +434,6 @@ export class PDFExportModal extends Modal {
     ta.value = ta.value.slice(0, start) + text + ta.value.slice(end);
     ta.selectionStart = ta.selectionEnd = start + text.length;
     ta.focus();
-  }
-
-  private insertAlignmentDirective(mode: "left" | "center" | "right" | "justify") {
-    const ta = this.editorEl;
-    const edit = insertAlignment(ta.value, ta.selectionStart, ta.selectionEnd, mode);
-    ta.value = edit.value;
-    ta.selectionStart = ta.selectionEnd = edit.caret;
-    ta.focus();
-    this.render();
   }
 
   // ── Render ──────────────────────────────────────────────────────────────────
